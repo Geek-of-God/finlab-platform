@@ -1,14 +1,16 @@
 const express = require('express');
 const healthRoutes = require('./routes/health.routes');
 const authRoutes = require('./routes/auth.routes');
+const walletRoutes = require('./routes/wallet.routes');
 
 const app = express();
 
 app.use(express.json({ limit: '100kb' }));
 
-// Routes publiques et protégées
+// Routes
 app.use(healthRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/wallet', walletRoutes);
 
 // Middleware 404
 app.use((req, res) => {
@@ -20,7 +22,6 @@ app.use((req, res) => {
 
 // Gestionnaire d'erreurs global
 app.use((err, req, res, next) => {
-
   const status = err.statusCode || 500;
   if (status >= 500) {
     console.error('[UNHANDLED_ERROR]', err);

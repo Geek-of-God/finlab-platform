@@ -141,3 +141,24 @@ Exemples d'exercices rapides :
   * Ajouter un champ renvoyé dans `/api/auth/me` → `sanitizeUser` / `sanitizeWallet` dans `src/services/auth.service.js` + `test/auth.test.js`.
   * Ajouter une action auditée → appel à `logAudit(...)` depuis `src/services/audit.service.js`.
 * **Preuve vérifiée (Bloc 3)** : suite complète Auth + Health + Models + Money passée (`12 passing`).
+
+
+5. 3 points à comprendre pour l'oral
+Transaction atomique & Rollback : Un transfert touche deux comptes (débiter Alice, créditer Bob) et crée une ligne Transaction + un AuditLog. Tout est dans sequelize.transaction(...) : si une erreur survient à n'importe quelle étape (ou coupure réseau), PostgreSQL annule tout (rollback), empêchant qu'Alice soit débitée sans que Bob soit crédité.
+Pourquoi verrouiller avec FOR UPDATE et trier les UUID par ordre croissant ? Sans verrou, deux transferts simultanés pourraient tous les deux lire solde = 1000 et passer (double dépense). LOCK.UPDATE bloque la ligne du wallet jusqu'à la fin de la transaction. Et trier les deux IDs avant de verrouiller évite l'interblocage (deadlock) quand Alice paie Bob au même instant où Bob paie Alice.
+Comment fonctionne notre clé d'idempotence ? Si le réseau coupe et que le front ou un partenaire rejoue la requête avec la même Idempotency-Key, le serveur vérifie d'abord l'empreinte des paramètres (requestHash) : si tout correspond, il renvoie la transaction déjà créée (200 OK) sans redébiter ; si les paramètres changent, il refuse avec 409 Conflict. Même en cas de double-clic à la milliseconde, l'index unique PostgreSQL (initiated_by_user_id, idempotency_key) protège la base.
+6. À noter dans docs/module-a-wallet/README-ORAL.md
+
+Ajoute ces lignes dans ton fichier (sans tableau) :
+
+Verrouillage pessimiste LOCK.UPDATE trié par UUID (écarté : verrou optimiste seul ou verrou non trié) : évite la double dépense en concurrence et élimine les deadlocks sur transferts croisés.
+Idempotency-Key + requestHash + index unique PG (écarté : cache mémoire Map) : résiste aux redémarrages serveur, détecte les conflits de paramètres (409) et gère les arrivées simultanées (SequelizeUniqueConstraintError).
+Piège Sequelize/PostgreSQL évité : ne jamais combiner include (jointure LEFT OUTER JOIN) et lock: t.LOCK.UPDATE, car PostgreSQL l'interdit.
+
+# FinLab Platform
+
+Plateforme Fintech orientée paiements, fiabilité transactionnelle et observabilité.
+
+## Architecture
+- `services/wallet-api` : API Wallet (Node.js / Express 5 / PostgreSQL / Sequelize)
+- `apps/web` : Interface React + Vite *(à venir)*

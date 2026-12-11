@@ -1,12 +1,7 @@
 const AppError = require('./AppError');
 
-// Regex simple et robuste pour vérifier un format d'email valide
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/**
- * Valide et nettoie les données d'inscription.
- * Retourne des champs normalisés pour ne jamais stocker d'espaces parasites.
- */
 function validateRegisterInput(body = {}) {
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -20,7 +15,6 @@ function validateRegisterInput(body = {}) {
     throw new AppError('Adresse email invalide.', 400, 'VALIDATION_ERROR');
   }
 
-  // Exige au minimum 8 caractères avec au moins 1 lettre et 1 chiffre
   if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
     throw new AppError(
       'Le mot de passe doit contenir au moins 8 caractères, dont une lettre et un chiffre.',
@@ -32,9 +26,6 @@ function validateRegisterInput(body = {}) {
   return { fullName, email, password };
 }
 
-/**
- * Valide et nettoie les données de connexion.
- */
 function validateLoginInput(body = {}) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';
@@ -46,7 +37,70 @@ function validateLoginInput(body = {}) {
   return { email, password };
 }
 
+/**
+ * Valide le header HTTP Idempotency-Key exigé sur chaque mouvement d'argent.
+ */
+function validateIdempotencyKey(rawKey) {
+  const key = typeof rawKey === 'string' ? rawKey.trim() : '';
+
+  if (!key) {
+    throw new AppError(
+      'Le header Idempotency-Key est obligatoire pour cette opération.',
+      400,
+      'IDEMPOTENCY_KEY_REQUIRED'
+    );
+  }
+
+  if (key.length < 8 || key.length > 128) {
+    throw new AppError(
+      'Idempotency-Key doit contenir entre 8 et 128 caractères.',
+      400,
+      'VALIDATION_ERROR'
+    );
+  }
+
+  return key;
+}
+
+/**
+ * Valide une description optionnelle de transaction.
+ */
+function validateDescription(rawDescription) {
+  if (rawDescription === undefined || rawDescription === null || rawDescription === '') {
+    return null;
+  }
+  if (typeof rawDescription !== 'string') {
+    throw new AppError('La description doit être une chaîne de caractères.', 400, 'VALIDATION_ERROR');
+  }
+  const trimmed = rawDescription.trim();
+  if (trimmed.length > 255) {
+    throw new AppError('La description ne peut pas dépasser 255 caractères.', 400, 'VALIDATION_ERROR');
+  }
+  return trimmed || null;
+}
+
+/**
+ * Valide le corps d'une demande de transfert (email du destinataire + description).
+ * Note : le montant est validé séparément par money.parsePositiveAmount().
+ */
+function validateTransferInput(body = {}) {
+  const recipientEmail =
+    typeof body.recipientEmail === 'string' ? body.recipientEmail.trim().toLowerCase() : '';
+
+  if (!EMAIL_REGEX.test(recipientEmail)) {
+    throw new AppError('Email du destinataire invalide.', 400, 'VALIDATION_ERROR');
+  }
+
+  return {
+    recipientEmail,
+    description: validateDescription(body.description),
+  };
+}
+
 module.exports = {
   validateRegisterInput,
   validateLoginInput,
+  validateIdempotencyKey,
+  validateDescription,
+  validateTransferInput,
 };
