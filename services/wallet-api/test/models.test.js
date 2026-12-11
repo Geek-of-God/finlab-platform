@@ -1,10 +1,10 @@
 const assert = require('node:assert/strict');
-const { sequelize, User, Wallet } = require('../src/models');
+const { User, Wallet } = require('../src/models');
+const { resetDatabase } = require('./helpers/db');
 
 describe('Modèles Sequelize & contraintes PostgreSQL', () => {
-  // Recrée les tables dans finlab_wallet_test avant cette suite pour repartir d'un état propre
-  before(async () => {
-    await sequelize.sync({ force: true });
+  beforeEach(async () => {
+    await resetDatabase();
   });
 
   it('crée un User avec email normalisé et un Wallet à 0.0000', async () => {
@@ -26,6 +26,12 @@ describe('Modèles Sequelize & contraintes PostgreSQL', () => {
   });
 
   it('refuse deux utilisateurs avec le même email (contrainte unique)', async () => {
+    await User.create({
+      fullName: 'Awa Koné',
+      email: 'awa.kone@example.com',
+      passwordHash: '$2b$10$fakehashforunitmodeltestonly0000000000000000000',
+    });
+
     await assert.rejects(async () => {
       await User.create({
         fullName: 'Doublon',

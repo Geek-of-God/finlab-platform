@@ -1,24 +1,39 @@
-// Module natif Node pour construire des chemins compatibles Windows (\) et Linux (/)
 const path = require('node:path');
-// Bibliothèque qui lit un fichier .env et place ses paires clé=valeur dans process.env
 const dotenv = require('dotenv');
-// Charge le fichier .env situé à la racine de services/wallet-api/
-dotenv.config({ path: path.resolve(__dirname, '../../.env')});
 
-// Si NODE_ENV n'est pas fourni par le système, on considère qu'on est en développement
-const nodeEnv = process.env.NODE_ENV || 'developement';
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
-// Isole strictement la base de test de la base de développement
-const databaseUrl = 
-    nodeEnv === 'test' ? process.env.TEST_DATABASE_URL : process.env.DATABASE_URL;
+const nodeEnv = process.env.NODE_ENV || 'development';
 
-if (!databaseUrl) {
-    const expectedVar = nodeEnv === 'test' ? 'TEST_DATABASE_URL' : 'DATABASE_URL';
-    throw new Error(`Variable d'environnement manquante : ${expectedVar}`);
+const databaseUrl =
+  nodeEnv === 'test' ? process.env.TEST_DATABASE_URL : process.env.DATABASE_URL;
+
+// Liste des variables obligatoires dès le démarrage (fail-fast)
+const requiredVars = [
+  ['DATABASE_URL / TEST_DATABASE_URL', databaseUrl],
+  ['JWT_ACCESS_SECRET', process.env.JWT_ACCESS_SECRET],
+  ['JWT_REFRESH_SECRET', process.env.JWT_REFRESH_SECRET],
+];
+
+for (const [name, value] of requiredVars) {
+  if (!value) {
+    throw new Error(`Variable d'environnement manquante : ${name}`);
+  }
+}
+
+// Sécurité : deux secrets identiques annuleraient l'isolation entre access et refresh token
+if (process.env.JWT_ACCESS_SECRET === process.env.JWT_REFRESH_SECRET) {
+  throw new Error('JWT_ACCESS_SECRET et JWT_REFRESH_SECRET doivent être différents.');
 }
 
 module.exports = {
-    nodeEnv,
-    port: Number(process.nextTick.PORT) || 4000,
-    databaseUrl,
+  nodeEnv,
+  port: Number(process.env.PORT) || 4000,
+  databaseUrl,
+  jwtAccessSecret: process.env.JWT_ACCESS_SECRET,
+  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET,
+  jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
+  jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+  // Coût bcrypt : 10-12 en dev/prod, plus bas possible en test pour la rapidité
+  bcryptRounds: Number(process.env.BCRYPT_ROUNDS) || 10,
 };

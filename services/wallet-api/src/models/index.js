@@ -5,12 +5,9 @@ const Transaction = require('./Transaction');
 const LedgerEntry = require('./LedgerEntry');
 const AuditLog = require('./AuditLog');
 
-
-// --- Définition des relations (clés étrangères) ---
-
 // 1 User <-> 1 Wallet
-User.hasOne(Wallet, { foreignKey: 'userId', as: Wallet, onDelete: 'RESTRICT' });
-Wallet.belongsTo(User, {foreignKey: 'userId', as: 'User'});
+User.hasOne(Wallet, { foreignKey: 'userId', as: 'wallet', onDelete: 'RESTRICT' });
+Wallet.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
 // 1 User -> N Transactions initiées
 User.hasMany(Transaction, { foreignKey: 'initiatedByUserId', as: 'transactions' });
@@ -22,7 +19,7 @@ Wallet.hasMany(Transaction, { foreignKey: 'destinationWalletId', as: 'incomingTr
 Transaction.belongsTo(Wallet, { foreignKey: 'sourceWalletId', as: 'sourceWallet' });
 Transaction.belongsTo(Wallet, { foreignKey: 'destinationWalletId', as: 'destinationWallet' });
 
-// 1 Transaction -> N écritures comptables (toujours 2 en double entrée : 1 DEBIT + 1 CREDIT)
+// 1 Transaction -> N écritures comptables
 Transaction.hasMany(LedgerEntry, { foreignKey: 'transactionId', as: 'ledgerEntries' });
 LedgerEntry.belongsTo(Transaction, { foreignKey: 'transactionId', as: 'transaction' });
 
