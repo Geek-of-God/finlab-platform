@@ -1,0 +1,22 @@
+# Dépendances Node.js (lourdes et réinstallables via "npm install")
+node_modules/
+
+# Fichiers contenant tes mots de passe, clés JWT et URLs locales :
+# règle d'or en sécurité -> JAMAIS de secrets dans Git !
+.env
+.env.local
+.env.*.local
+
+# Exception explicite : on versionne .env.example (qui ne contient que des valeurs fictives)
+# pour montrer aux autres développeurs quelles variables sont requises
+!.env.example
+
+# Dossiers de build, de couverture de tests et journaux d'exécution
+dist/
+coverage/
+*.log
+
+# Fichiers générés automatiquement par macOS, Windows ou VS Code
+.DS_Store
+Thumbs.db
+.vscode/

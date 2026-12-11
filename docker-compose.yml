@@ -1,0 +1,39 @@
+# Liste des conteneurs nécessaires pour faire tourner le projet en local
+services:
+  postgres:
+    # Image officielle PostgreSQL 16 basée sur Alpine Linux (très légère)
+    image: postgres:16-alpine
+
+    # Nom fixe du conteneur (pratique pour lancer "docker exec -it finlab-postgres ...")
+    container_name: finlab-postgres
+
+    # Redémarre automatiquement le conteneur s'il plante ou au redémarrage de Docker Desktop
+    restart: unless-stopped
+
+    # Relie le port 5432 de ton Windows (gauche) au port 5432 du conteneur (droite)
+    ports:
+      - "5433:5432"
+
+    # Variables lues par l'image Postgres au tout premier démarrage pour initialiser la BDD
+    environment:
+      POSTGRES_USER: finlab
+      POSTGRES_PASSWORD: finlab_dev_password
+      POSTGRES_DB: finlab_wallet
+
+    volumes:
+      # Volume persistant : tes données survivent même si tu supprimes/recrées le conteneur
+      - finlab_pgdata:/var/lib/postgresql/data
+      # Monte notre script SQL en lecture seule (:ro) : Postgres exécute tout fichier
+      # placé dans /docker-entrypoint-initdb.d/ lors de la création initiale du volume
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+    # Sonde interne : Docker teste toutes les 5s si Postgres accepte vraiment les connexions
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finlab -d finlab_wallet"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+# Déclaration du volume nommé géré par Docker
+volumes:
+  finlab_pgdata:
