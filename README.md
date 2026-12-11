@@ -92,4 +92,52 @@ Exemples d'exercices rapides :
 * **Bloc 1** : conteneur `finlab-postgres` démarré (`healthy`), 2 bases créées, suite `health` passée (`2 passing`).
 * **Bloc 2** : 5 tables vérifiées dans `finlab_wallet` via `\dt` ; tests `money.js` + `models` : `[coller ici le résultat exact de npm test]`.
 
+---
 
+## 6. Architecture Authentification & Audit (Bloc 3)
+
+* **Validation des entrées (`src/utils/validators.js`)**
+  * Normalisation de l'email (`trim` + `toLowerCase`) et du nom.
+  * Exigence de mot de passe : minimum 8 caractères avec au moins une lettre et un chiffre.
+
+* **Service d'audit (`src/services/audit.service.js`)**
+  * Centralise l'écriture dans `audit_logs` (`AUTH_REGISTER`, `AUTH_LOGIN_SUCCESS`, `AUTH_LOGIN_FAILED`, `AUTH_REFRESH_REUSE_DETECTED`, `AUTH_LOGOUT`).
+  * Accepte une `transaction` Sequelize optionnelle pour enregistrer l'audit de manière atomique avec l'opération métier.
+
+* **Service Auth (`src/services/auth.service.js`)**
+  * `register` : crée `User` + `Wallet` (solde initial `'0.0000'`, devise `'XOF'`) + `AuditLog` dans une **transaction SQL atomique** (tout ou rien).
+  * `login` : message d'erreur unique `401 INVALID_CREDENTIALS` que l'email soit inconnu ou le mot de passe faux (protection anti-énumération).
+  * `refresh` : rotation systématique du refresh token + détection de réutilisation (si un ancien refresh token déjà tourné est rejoué, la session complète est révoquée).
+  * `logout` & `getProfile` : révocation immédiate du `refreshTokenHash` en base et lecture du profil + solde courant.
+
+* **Middleware de protection (`src/middlewares/authenticate.js`)**
+  * Vérifie le header `Authorization: Bearer <token>` avec `JWT_ACCESS_SECRET`.
+  * Vérifie `payload.type === 'access'` (empêche d'utiliser un refresh token sur les routes protégées).
+  * Distingue un token expiré (`TOKEN_EXPIRED`) d'un token invalide (`UNAUTHORIZED`).
+
+* **Routes (`src/routes/auth.routes.js`)**
+  * `POST /api/auth/register` (201), `POST /api/auth/login` (200), `POST /api/auth/refresh` (200), `POST /api/auth/logout` (200, protégée), `GET /api/auth/me` (200, protégée).
+
+---
+
+## 7. Choix techniques Auth & Sécurité (Bloc 3)
+
+* **`bcryptjs`** *(écarté : `bcrypt` natif C++)*
+  * Produit le même format de hash `$2a$/$2b$`, mais s'installe en pur JavaScript sans compilation `node-gyp` sur Windows Node 24 ni dans Docker Alpine.
+* **`SHA-256` pour stocker le refresh token** *(écarté : `bcrypt` sur le JWT)*
+  * `bcrypt` tronque les chaînes au-delà de 72 octets : deux JWT partageant le même début produiraient le même hash. Un JWT ayant déjà une forte entropie cryptographique, `SHA-256` est sûr et exact.
+* **Deux secrets JWT séparés + rotation en base** *(écarté : token unique ou refresh stateless)*
+  * `JWT_ACCESS_SECRET` (courte durée, 15 min) et `JWT_REFRESH_SECRET` (7 j) isolent les signatures, et le hash en base permet la révocation réelle au `/logout`.
+* **Isolation des tests (`test/helpers/db.js` + `BCRYPT_ROUNDS=4` en test)** *(écarté : tests dépendants les uns des autres)*
+  * `TRUNCATE ... RESTART IDENTITY CASCADE` entre chaque test garantit des tests indépendants, et le facteur bcrypt à 4 accélère les tests tout en gardant 10+ en dev/prod.
+
+---
+
+## 8. Retour d'expérience réel & Live Coding (Bloc 3)
+
+* **Bug vécu — `SequelizeEagerLoadingError` sur l'alias `wallet`** : écrire `as: Wallet` sans guillemets passe la classe Sequelize (`class extends Model {}`) au lieu de la chaîne `'wallet'`. Toujours mettre les alias `as: '...'` entre guillemets.
+* **Exemples de modifs rapides en entretien sur l'Auth** :
+  * Changer la règle de complexité du mot de passe → `src/utils/validators.js` + `test/auth.test.js`.
+  * Ajouter un champ renvoyé dans `/api/auth/me` → `sanitizeUser` / `sanitizeWallet` dans `src/services/auth.service.js` + `test/auth.test.js`.
+  * Ajouter une action auditée → appel à `logAudit(...)` depuis `src/services/audit.service.js`.
+* **Preuve vérifiée (Bloc 3)** : suite complète Auth + Health + Models + Money passée (`12 passing`).
