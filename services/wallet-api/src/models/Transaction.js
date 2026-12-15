@@ -1,7 +1,7 @@
 const { DataTypes, Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 
-// Modèle représentant une intention de mouvement financier (dépôt, retrait ou transfert)
+// Model representing a financial movement request (deposit, withdrawal, or transfer)
 const Transaction = sequelize.define(
   'Transaction',
   {
@@ -10,7 +10,7 @@ const Transaction = sequelize.define(
       defaultValue: DataTypes.UUIDV4,
       primaryKey: true,
     },
-    // Référence métier unique lisible (ex: TXN-20261211-XXXX)
+    // Human-readable unique business reference (e.g., TXN-20261211-XXXX)
     reference: {
       type: DataTypes.STRING(64),
       allowNull: false,
@@ -34,17 +34,17 @@ const Transaction = sequelize.define(
       allowNull: false,
       defaultValue: 'XOF',
     },
-    // Null dans le cas d'un dépôt (argent entrant depuis l'extérieur)
+    // Null for deposits (money entering from outside)
     sourceWalletId: {
       type: DataTypes.UUID,
       allowNull: true,
     },
-    // Null dans le cas d'un retrait (argent sortant vers l'extérieur)
+    // Null for withdrawals (money leaving the system)
     destinationWalletId: {
       type: DataTypes.UUID,
       allowNull: true,
     },
-    // Clé d'idempotence fournie par le client (header Idempotency-Key) pour empêcher les doubles paiements
+    // Idempotency key supplied by the client (Idempotency-Key header) to prevent duplicate payments
     idempotencyKey: {
       type: DataTypes.STRING(128),
       allowNull: true,
@@ -67,8 +67,8 @@ const Transaction = sequelize.define(
     timestamps: true,
     underscored: true,
     indexes: [
-      // Index unique partiel PostgreSQL : garantit qu'un même utilisateur ne peut JAMAIS
-      // créer deux transactions avec la même Idempotency-Key, même en cas de requêtes simultanées.
+      // PostgreSQL partial unique index: ensures that a user can NEVER create two transactions
+      // with the same Idempotency-Key, even for concurrent requests.
       {
         unique: true,
         fields: ['initiated_by_user_id', 'idempotency_key'],

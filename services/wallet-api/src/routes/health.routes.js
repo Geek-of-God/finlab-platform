@@ -3,7 +3,7 @@ const { sequelize } = require('../config/database');
 
 const router = express.Router();
 
-// Sonde de santé : prouve que l'API répond ET que PostgreSQL est joignable
+// Health probe: verifies that the API responds and PostgreSQL is reachable
 router.get('/health', async (req, res) => {
     try{
         await sequelize.authenticate();
@@ -14,7 +14,7 @@ router.get('/health', async (req, res) => {
             timestamp: new Date().toISOString(),
         });
     } catch (error) {
-        // Log interne uniquement : ne jamais fuiter l'URL de BDD ou la stack au client
+        // Internal log only: never expose the database URL or stack to the client
         console.error('[HEALTHCHECK_ERROR]', error.message);
         return res.status(503).json({
             status: 'error' ,

@@ -1,4 +1,4 @@
-// Script manuel pour créer/mettre à jour les tables dans la base de développement.
+// Manual script to create or update tables in the development database.
 const { sequelize } = require('../models');
 const env = require('../config/env');
 

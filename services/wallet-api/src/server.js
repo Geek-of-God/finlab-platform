@@ -6,7 +6,7 @@ let server ;
 
 async function startServer() {
     try{
-        // Refuse de démarrer l'API si PostgreSQL est indisponible (fail-fast)
+        // Refuse to start the API if PostgreSQL is unavailable (fail-fast)
         await sequelize.authenticate();
         console.log('[DB] Connexion PostgreSQL établie.');
 
@@ -19,7 +19,7 @@ async function startServer() {
     }
 }
 
-// Fermeture propre : termine les requêtes HTTP en cours puis ferme le pool SQL
+// Graceful shutdown: finish active HTTP requests, then close the SQL pool
 async function shutdown(final) {
     console.log(`\n[SHUTDOWN] Signal ${signal} reçu, arrêt propre...`)
     if (server) {

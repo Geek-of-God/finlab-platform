@@ -1,9 +1,9 @@
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
-// Grand livre comptable (Ledger) à double entrée :
-// Chaque opération crée 2 lignes équilibrées (1 DEBIT + 1 CREDIT de même montant).
-// Règle d'or comptable : une écriture de ledger est IMMUABLE (append-only, jamais modifiée ni supprimée).
+// Double-entry ledger:
+// Each operation creates two balanced entries (1 DEBIT + 1 CREDIT of the same amount).
+// Accounting rule: ledger entries are IMMUTABLE (append-only; never updated or deleted).
 const LedgerEntry = sequelize.define(
   'LedgerEntry',
   {
@@ -16,8 +16,8 @@ const LedgerEntry = sequelize.define(
       type: DataTypes.UUID,
       allowNull: false,
     },
-    // Null uniquement pour le compte technique de contrepartie système (SYSTEM_FLOAT)
-    // lors des dépôts/retraits externes
+    // Null only for the system balancing account (SYSTEM_FLOAT)
+    // during external deposits and withdrawals
     walletId: {
       type: DataTypes.UUID,
       allowNull: true,
@@ -35,7 +35,7 @@ const LedgerEntry = sequelize.define(
       type: DataTypes.DECIMAL(19, 4),
       allowNull: false,
     },
-    // Instantané du solde du wallet juste après cette écriture (audit & traçabilité)
+    // Snapshot of the wallet balance immediately after this entry (audit and traceability)
     balanceAfter: {
       type: DataTypes.DECIMAL(19, 4),
       allowNull: true,
@@ -44,7 +44,7 @@ const LedgerEntry = sequelize.define(
   {
     tableName: 'ledger_entries',
     timestamps: true,
-    updatedAt: false, // Pas de colonne updated_at : le ledger est en ajout seul (append-only)
+    updatedAt: false, // No updated_at column: the ledger is append-only
     underscored: true,
     indexes: [
       { fields: ['wallet_id', 'created_at'] },

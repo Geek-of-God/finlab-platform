@@ -1,10 +1,10 @@
 const { Sequelize } = require('sequelize');
 const env = require('./env');
 
-// Instance Sequelize unique partagée dans tout le service wallet-api
+// Single Sequelize instance shared throughout the wallet-api service
 const sequelize = new Sequelize(env.databaseUrl, {
   dialect: 'postgres',
-  // Coupe les logs SQL pendant les tests pour garder la sortie Mocha lisible
+  // Disable SQL logs during tests to keep the Mocha output readable
   logging: env.nodeEnv === 'development' ? (msg) => console.log(`[SQL] ${msg}`) : false,
   pool: {
     max: 10,

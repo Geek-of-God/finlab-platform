@@ -7,19 +7,19 @@ const AppError = require('../utils/AppError');
 const { logAudit } = require('./audit.service');
 
 /**
- * Empreinte SHA-256 pour stocker un refresh token en base.
- * POURQUOI SHA-256 et pas bcrypt pour un JWT ?
- * Bcrypt tronque toute chaîne au-delà de 72 octets ! Comme un JWT dépasse largement
- * 72 octets et partage le même début (header.payload), bcrypt produirait des collisions.
- * Un JWT ayant déjà une forte entropie cryptographique, SHA-256 est idéal et sûr.
+ * SHA-256 hash used to store a refresh token in the database.
+ * WHY SHA-256 instead of bcrypt for a JWT?
+ * bcrypt truncates every string beyond 72 bytes. Since a JWT is much longer
+ * and shares a common prefix (header.payload), bcrypt could produce collisions.
+ * A JWT already has strong cryptographic entropy, so SHA-256 is suitable and safe.
  */
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
 /**
- * Génère la paire (accessToken, refreshToken) avec un claim `type` explicite
- * pour empêcher qu'un refreshToken soit accepté à la place d'un accessToken.
+ * Generates an (accessToken, refreshToken) pair with an explicit `type` claim
+ * to prevent a refresh token from being accepted instead of an access token.
  */
 function generateTokens(user) {
   const accessToken = jwt.sign(
@@ -37,7 +37,7 @@ function generateTokens(user) {
     {
       sub: user.id,
       type: 'refresh',
-      // jti (JWT ID) unique garantit que deux refresh tokens créés dans la même seconde diffèrent
+      // Unique jti (JWT ID) ensures that two refresh tokens created in the same second differ
       jti: crypto.randomUUID(),
     },
     env.jwtRefreshSecret,
@@ -48,7 +48,7 @@ function generateTokens(user) {
 }
 
 /**
- * Formate la réponse publique utilisateur sans jamais exposer passwordHash ni refreshTokenHash.
+ * Formats the public user response without exposing passwordHash or refreshTokenHash.
  */
 function sanitizeUser(user) {
   return {
@@ -77,8 +77,8 @@ async function register({ fullName, email, password, ipAddress }) {
 
   const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
 
-  // Transaction SQL atomique : si la création du wallet ou de l'audit échoue,
-  // l'utilisateur n'est pas créé à moitié.
+  // Atomic SQL transaction: if wallet or audit creation fails,
+  // the user is not left partially created.
   return sequelize.transaction(async (t) => {
     const user = await User.create(
       {
@@ -125,8 +125,8 @@ async function login({ email, password, ipAddress }) {
     include: [{ model: Wallet, as: 'wallet' }],
   });
 
-  // Vérifie toujours le mot de passe avec un message d'erreur générique
-  // pour ne pas révéler à un attaquant si l'email existe en base (anti-énumération)
+  // Always verify the password with a generic error message
+  // to prevent attackers from determining whether the email exists (anti-enumeration)
   if (!user) {
     await logAudit({
       action: 'AUTH_LOGIN_FAILED',
@@ -191,8 +191,8 @@ async function refresh({ refreshToken, ipAddress }) {
 
   const incomingHash = hashToken(refreshToken);
 
-  // Détection de réutilisation d'un ancien refresh token : si quelqu'un rejoue un token déjà tourné,
-  // on révoque immédiatement toute la session par sécurité.
+  // Detect reuse of an old refresh token: if someone replayed a rotated token,
+  // immediately revoke the entire session for security.
   if (incomingHash !== user.refreshTokenHash) {
     user.refreshTokenHash = null;
     await user.save();
@@ -208,7 +208,7 @@ async function refresh({ refreshToken, ipAddress }) {
     throw new AppError('Refresh token révoqué (réutilisation détectée).', 401, 'INVALID_REFRESH_TOKEN');
   }
 
-  // Rotation : on émet une nouvelle paire et l'ancien refresh token devient inutilisable
+  // Rotation: issue a new pair and make the old refresh token unusable
   const tokens = generateTokens(user);
   user.refreshTokenHash = hashToken(tokens.refreshToken);
   await user.save();

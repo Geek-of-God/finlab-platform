@@ -4,8 +4,8 @@ const { User } = require('../models');
 const AppError = require('../utils/AppError');
 
 /**
- * Middleware de protection des routes privées.
- * Attend un header HTTP : Authorization: Bearer <accessToken>
+ * Authentication middleware for private routes.
+ * Expects an HTTP Authorization header: Authorization: Bearer <accessToken>
  */
 async function authenticate(req, res, next) {
   const authHeader = req.headers.authorization;
@@ -29,12 +29,12 @@ async function authenticate(req, res, next) {
     throw new AppError('Token invalide.', 401, 'UNAUTHORIZED');
   }
 
-  // Refuse un refresh token si un client essaie de l'utiliser comme access token
+  // Reject a refresh token if a client tries to use it as an access token
   if (payload.type !== 'access' || !payload.sub) {
     throw new AppError('Type de token invalide.', 401, 'UNAUTHORIZED');
   }
 
-  // Vérifie que l'utilisateur existe toujours en base
+  // Verify that the user still exists in the database
   const user = await User.findByPk(payload.sub, {
     attributes: ['id', 'fullName', 'email', 'role'],
   });
@@ -43,7 +43,7 @@ async function authenticate(req, res, next) {
     throw new AppError('Utilisateur associé au token introuvable.', 401, 'UNAUTHORIZED');
   }
 
-  // Attache l'utilisateur authentifié à req pour les contrôleurs suivants
+  // Attach the authenticated user to req for downstream controllers
   req.user = user;
   next();
 }

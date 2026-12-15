@@ -38,7 +38,7 @@ function validateLoginInput(body = {}) {
 }
 
 /**
- * Valide le header HTTP Idempotency-Key exigé sur chaque mouvement d'argent.
+ * Validates the HTTP Idempotency-Key header required for every money movement.
  */
 function validateIdempotencyKey(rawKey) {
   const key = typeof rawKey === 'string' ? rawKey.trim() : '';
@@ -63,7 +63,7 @@ function validateIdempotencyKey(rawKey) {
 }
 
 /**
- * Valide une description optionnelle de transaction.
+ * Validates an optional transaction description.
  */
 function validateDescription(rawDescription) {
   if (rawDescription === undefined || rawDescription === null || rawDescription === '') {
@@ -80,8 +80,8 @@ function validateDescription(rawDescription) {
 }
 
 /**
- * Valide le corps d'une demande de transfert (email du destinataire + description).
- * Note : le montant est validé séparément par money.parsePositiveAmount().
+ * Validates a transfer request body (recipient email and description).
+ * Note: the amount is validated separately by money.parsePositiveAmount().
  */
 function validateTransferInput(body = {}) {
   const recipientEmail =

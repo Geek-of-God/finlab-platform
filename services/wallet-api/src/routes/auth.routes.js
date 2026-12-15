@@ -37,7 +37,7 @@ router.post('/refresh', async (req, res) => {
   return res.status(200).json(tokens);
 });
 
-// POST /api/auth/logout (nécessite un accessToken valide)
+// POST /api/auth/logout (requires a valid access token)
 router.post('/logout', authenticate, async (req, res) => {
   await authService.logout({
     userId: req.user.id,
@@ -47,7 +47,7 @@ router.post('/logout', authenticate, async (req, res) => {
   return res.status(200).json({ message: 'Déconnexion réussie.' });
 });
 
-// GET /api/auth/me (route protégée retournant profil + solde du wallet)
+// GET /api/auth/me (protected route returning profile and wallet balance)
 router.get('/me', authenticate, async (req, res) => {
   const profile = await authService.getProfile(req.user.id);
   return res.status(200).json(profile);

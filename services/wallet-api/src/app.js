@@ -12,7 +12,7 @@ app.use(healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/wallet', walletRoutes);
 
-// Middleware 404
+// 404 middleware
 app.use((req, res) => {
   res.status(404).json({
     error: 'NOT_FOUND',
@@ -20,7 +20,7 @@ app.use((req, res) => {
   });
 });
 
-// Gestionnaire d'erreurs global
+// Global error handler
 app.use((err, req, res, next) => {
   const status = err.statusCode || 500;
   if (status >= 500) {

@@ -1,8 +1,8 @@
 const { AuditLog } = require('../models');
 
 /**
- * Enregistre un événement sensible dans la table audit_logs.
- * Peut participer à une transaction SQL existante (option `transaction`).
+ * Records a sensitive event in the audit_logs table.
+ * May participate in an existing SQL transaction (the `transaction` option).
  */
 async function logAudit({
   userId = null,

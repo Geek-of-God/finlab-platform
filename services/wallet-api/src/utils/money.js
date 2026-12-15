@@ -1,19 +1,19 @@
 const Decimal = require('decimal.js');
 const AppError = require('./AppError');
 
-// Configuration globale de decimal.js pour les calculs monétaires :
-// - precision: 20 chiffres significatifs (aligné avec DECIMAL(19, 4) en PostgreSQL)
-// - ROUND_HALF_UP: arrondi commercial classique (ex: 10.235 -> 10.24)
+// Global decimal.js configuration for monetary calculations:
+// - precision: 20 significant digits (aligned with PostgreSQL DECIMAL(19, 4))
+// - ROUND_HALF_UP: standard commercial rounding (e.g., 10.235 -> 10.24)
 Decimal.set({
   precision: 20,
   rounding: Decimal.ROUND_HALF_UP,
 });
 
 /**
- * Convertit une valeur brute (chaîne Postgres "100.0000", nombre ou Decimal) en objet Decimal sûr.
+ * Converts a raw value (PostgreSQL string "100.0000", number, or Decimal) into a safe Decimal object.
  */
 function toDecimal(value) {
-  // Si c'est déjà une instance Decimal, on vérifie simplement qu'elle est finie
+  // If it is already a Decimal instance, verify that it is finite
   if (Decimal.isDecimal(value)) {
     if (!value.isFinite()) {
       throw new AppError('Montant non fini interdit.', 400, 'INVALID_AMOUNT');
@@ -44,9 +44,9 @@ function toDecimal(value) {
 }
 
 /**
- * Valide un montant saisi pour un dépôt, retrait ou transfert :
- * - doit être strictement positif (> 0)
- * - ne doit pas avoir plus de 2 décimales
+ * Validates an amount entered for a deposit, withdrawal, or transfer:
+ * - it must be strictly positive (> 0)
+ * - it must not have more than 2 decimal places
  */
 function parsePositiveAmount(rawAmount) {
   const amount = toDecimal(rawAmount);

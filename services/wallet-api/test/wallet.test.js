@@ -4,7 +4,7 @@ const app = require('../src/app');
 const { Transaction } = require('../src/models');
 const { resetDatabase } = require('./helpers/db');
 
-// Helper local pour créer rapidement un utilisateur et récupérer son token + wallet
+// Local helper to quickly create a user and retrieve their token and wallet
 async function createUser(fullName, email) {
   const res = await request(app).post('/api/auth/register').send({
     fullName,
@@ -68,7 +68,7 @@ describe('API Wallet (/api/wallet) — Atomique & Idempotence', () => {
     assert.equal(tooMuch.status, 400);
     assert.equal(tooMuch.body.error, 'INSUFFICIENT_FUNDS');
 
-    // Vérifie que le solde n'a pas bougé après l'échec
+    // Verify that the balance did not change after the failure
     const walletRes = await request(app)
       .get('/api/wallet')
       .set('Authorization', `Bearer ${alice.accessToken}`);
@@ -142,7 +142,7 @@ describe('API Wallet (/api/wallet) — Atomique & Idempotence', () => {
       .set('Idempotency-Key', 'dep-alice-004')
       .send({ amount: 1000 });
 
-    // 1er envoi -> 201 Created
+    // First request -> 201 Created
     const first = await request(app)
       .post('/api/wallet/transfer')
       .set('Authorization', `Bearer ${alice.accessToken}`)
@@ -153,7 +153,7 @@ describe('API Wallet (/api/wallet) — Atomique & Idempotence', () => {
     assert.equal(first.body.idempotentReplay, false);
     assert.equal(first.body.wallet.balance, '700.0000');
 
-    // 2e envoi avec la MÊME clé et les MÊMES paramètres -> 200 OK (rejeu)
+    // Second request with the SAME key and SAME parameters -> 200 OK (replay)
     const replay = await request(app)
       .post('/api/wallet/transfer')
       .set('Authorization', `Bearer ${alice.accessToken}`)
@@ -165,7 +165,7 @@ describe('API Wallet (/api/wallet) — Atomique & Idempotence', () => {
     assert.equal(replay.body.transaction.id, first.body.transaction.id);
     assert.equal(replay.body.wallet.balance, '700.0000');
 
-    // Vérifie que Bob n'a reçu que 300 et qu'il n'y a que 2 transactions (1 dépôt + 1 transfert)
+    // Verify that Bob received only 300 and that there are exactly 2 transactions (1 deposit + 1 transfer)
     const bobWallet = await request(app)
       .get('/api/wallet')
       .set('Authorization', `Bearer ${bob.accessToken}`);

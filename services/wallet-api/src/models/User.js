@@ -1,7 +1,7 @@
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
-// Modèle représentant un utilisateur titulaire d'un wallet
+// Model representing a user who owns a wallet
 const User = sequelize.define(
   'User',
   {
@@ -21,7 +21,7 @@ const User = sequelize.define(
       validate: {
         isEmail: true,
       },
-      // Normalise l'email en minuscules avant stockage pour éviter les doublons "Ali@..." vs "ali@..."
+      // Normalize the email to lowercase before storage to avoid duplicates such as "Ali@..." and "ali@..."
       set(value) {
         if (typeof value === 'string') {
           this.setDataValue('email', value.trim().toLowerCase());
@@ -30,7 +30,7 @@ const User = sequelize.define(
         }
       },
     },
-    // On stocke uniquement l'empreinte bcrypt, JAMAIS le mot de passe en clair
+    // Store only the bcrypt hash, NEVER the plaintext password
     passwordHash: {
       type: DataTypes.STRING(255),
       allowNull: false,
@@ -40,7 +40,7 @@ const User = sequelize.define(
       allowNull: false,
       defaultValue: 'user',
     },
-    // Empreinte du refresh token actif : permet de le révoquer au logout ou lors d'une rotation
+    // Hash of the active refresh token: allows revocation on logout or rotation
     refreshTokenHash: {
       type: DataTypes.STRING(255),
       allowNull: true,
@@ -49,7 +49,7 @@ const User = sequelize.define(
   {
     tableName: 'users',
     timestamps: true,
-    // Convertit automatiquement camelCase (passwordHash) -> snake_case en SQL (password_hash)
+    // Automatically converts camelCase (passwordHash) to SQL snake_case (password_hash)
     underscored: true,
   }
 );

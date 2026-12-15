@@ -5,7 +5,7 @@ const AppError = require('../utils/AppError');
 const { logAudit } = require('./audit.service');
 
 /**
- * Génère une référence métier lisible et unique (ex: TXN-1765474920123-A4F9C21B).
+ * Generates a readable, unique business reference (e.g., TXN-1765474920123-A4F9C21B).
  */
 function generateReference() {
   const suffix = crypto.randomBytes(4).toString('hex').toUpperCase();
@@ -13,9 +13,9 @@ function generateReference() {
 }
 
 /**
- * Calcule une empreinte déterministe de l'opération demandée.
- * Permet de détecter si un client réutilise une même Idempotency-Key
- * avec un montant ou un destinataire différent (cas interdit -> 409).
+ * Computes a deterministic fingerprint for the requested operation.
+ * Detects when a client reuses an Idempotency-Key with a different amount
+ * or recipient (forbidden case -> 409).
  */
 function computeRequestHash(payload) {
   return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
@@ -47,7 +47,7 @@ function sanitizeTransaction(tx) {
 }
 
 /**
- * Gère le cas où une transaction avec la même Idempotency-Key existe déjà pour cet utilisateur.
+ * Handles the case where a transaction with the same Idempotency-Key already exists for this user.
  */
 async function buildIdempotentReplayResponse(existingTx, expectedHash, userId) {
   const savedHash = existingTx.metadata?.requestHash;
@@ -70,13 +70,13 @@ async function buildIdempotentReplayResponse(existingTx, expectedHash, userId) {
 }
 
 /**
- * Enveloppe toute opération financière dans une transaction SQL atomique avec gestion
- * de la clé d'idempotence (y compris si deux requêtes identiques arrivent à la même milliseconde).
+ * Wraps every financial operation in an atomic SQL transaction with idempotency-key handling
+ * (including when two identical requests arrive in the same millisecond).
  */
 async function executeIdempotentTransaction({ userId, idempotencyKey, requestHash, work }) {
   try {
     return await sequelize.transaction(async (t) => {
-      // 1. Vérifie si la clé existe déjà dans la transaction courante
+      // 1. Check whether the key already exists in the current transaction
       const existing = await Transaction.findOne({
         where: { initiatedByUserId: userId, idempotencyKey },
         transaction: t,
@@ -86,14 +86,14 @@ async function executeIdempotentTransaction({ userId, idempotencyKey, requestHas
         return buildIdempotentReplayResponse(existing, requestHash, userId);
       }
 
-      // 2. Exécute le mouvement financier atomique
+      // 2. Execute the atomic financial operation
       const result = await work(t);
       return { ...result, idempotentReplay: false };
     });
   } catch (error) {
-    // Filet de sécurité en cas de double-clic simultané : si deux requêtes passent
-    // le findOne en même temps, l'index unique PostgreSQL bloque la seconde (23505).
-    // On relit alors la transaction gagnante déjà validée par la première requête.
+    // Safety net for simultaneous double-click requests: if two requests pass
+    // findOne at the same time, the PostgreSQL unique index blocks the second (23505).
+    // We then reload the winning transaction already committed by the first request.
     if (error.name === 'SequelizeUniqueConstraintError') {
       const winner = await Transaction.findOne({
         where: { initiatedByUserId: userId, idempotencyKey },
@@ -116,7 +116,7 @@ function assertWalletActive(wallet, label = 'Le wallet') {
 }
 
 /**
- * Retourne le wallet de l'utilisateur connecté.
+ * Returns the connected user's wallet.
  */
 async function getMyWallet(userId) {
   const wallet = await Wallet.findOne({ where: { userId } });
@@ -125,7 +125,7 @@ async function getMyWallet(userId) {
 }
 
 /**
- * Dépôt d'argent sur le wallet de l'utilisateur connecté.
+ * Deposits money into the connected user's wallet.
  */
 async function deposit({ userId, amount, description = null, idempotencyKey, ipAddress }) {
   const parsedAmount = money.parsePositiveAmount(amount);
@@ -137,8 +137,8 @@ async function deposit({ userId, amount, description = null, idempotencyKey, ipA
     idempotencyKey,
     requestHash,
     work: async (t) => {
-      // IMPORTANT : verrou pessimiste FOR UPDATE sans "include"
-      // (PostgreSQL interdit FOR UPDATE avec un LEFT OUTER JOIN).
+      // IMPORTANT: use a pessimistic FOR UPDATE lock without "include"
+      // (PostgreSQL forbids FOR UPDATE with a LEFT OUTER JOIN).
       const wallet = await Wallet.findOne({
         where: { userId },
         lock: t.LOCK.UPDATE,
@@ -186,7 +186,7 @@ async function deposit({ userId, amount, description = null, idempotencyKey, ipA
 }
 
 /**
- * Retrait d'argent depuis le wallet de l'utilisateur connecté.
+ * Withdraws money from the connected user's wallet.
  */
 async function withdraw({ userId, amount, description = null, idempotencyKey, ipAddress }) {
   const parsedAmount = money.parsePositiveAmount(amount);
@@ -249,8 +249,8 @@ async function withdraw({ userId, amount, description = null, idempotencyKey, ip
 }
 
 /**
- * Transfert atomique entre le wallet de l'utilisateur connecté et celui d'un destinataire.
- * Utilise un verrouillage par ordre croissant d'UUID pour prévenir tout deadlock.
+ * Performs an atomic transfer between the connected user's wallet and a recipient's wallet.
+ * Uses ascending UUID lock ordering to prevent deadlocks.
  */
 async function transfer({ userId, recipientEmail, amount, description = null, idempotencyKey, ipAddress }) {
   const parsedAmount = money.parsePositiveAmount(amount);
@@ -266,7 +266,7 @@ async function transfer({ userId, recipientEmail, amount, description = null, id
     idempotencyKey,
     requestHash,
     work: async (t) => {
-      // 1. Repère les IDs des deux wallets sans encore poser de verrou
+      // 1. Find both wallet IDs without acquiring locks yet
       const senderWalletMeta = await Wallet.findOne({
         where: { userId },
         attributes: ['id'],
@@ -302,9 +302,9 @@ async function transfer({ userId, recipientEmail, amount, description = null, id
         );
       }
 
-      // 2. ANTI-DEADLOCK : on trie toujours les 2 UUID par ordre alphabétique croissant
-      // avant de poser les verrous FOR UPDATE. Ainsi, si Alice paie Bob pendant que Bob
-      // paie Alice, les deux transactions verrouillent dans le MÊME ordre -> zéro deadlock !
+      // 2. ANTI-DEADLOCK: always sort the two UUIDs in ascending alphabetical order
+      // before acquiring FOR UPDATE locks. If Alice pays Bob while Bob pays Alice,
+      // both transactions lock in the SAME order -> zero deadlocks.
       const sortedIds = [senderWalletMeta.id, recipientWalletMeta.id].sort();
       const firstLocked = await Wallet.findByPk(sortedIds[0], {
         lock: t.LOCK.UPDATE,
@@ -323,12 +323,12 @@ async function transfer({ userId, recipientEmail, amount, description = null, id
       assertWalletActive(sourceWallet, 'Votre wallet');
       assertWalletActive(destinationWallet, 'Le wallet destinataire');
 
-      // 3. Vérifie le solde APRES avoir posé le verrou (empêche la race condition de double dépense)
+      // 3. Verify the balance AFTER acquiring the lock (prevents double-spend races)
       if (!money.isGreaterThanOrEqual(sourceWallet.balance, parsedAmount)) {
         throw new AppError('Solde insuffisant pour effectuer ce transfert.', 400, 'INSUFFICIENT_FUNDS');
       }
 
-      // 4. Met à jour les deux soldes dans la même transaction atomique
+      // 4. Update both balances in the same atomic transaction
       sourceWallet.balance = money.toDbString(money.subtract(sourceWallet.balance, parsedAmount));
       destinationWallet.balance = money.toDbString(
         money.add(destinationWallet.balance, parsedAmount)

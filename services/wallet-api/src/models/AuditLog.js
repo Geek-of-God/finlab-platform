@@ -1,7 +1,7 @@
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
-// Journal d'audit de sécurité : trace les événements sensibles (connexions, échecs, transferts, réconciliation)
+// Security audit log: tracks sensitive events (logins, failures, transfers, reconciliation)
 const AuditLog = sequelize.define(
   'AuditLog',
   {
@@ -10,7 +10,7 @@ const AuditLog = sequelize.define(
       defaultValue: DataTypes.UUIDV4,
       primaryKey: true,
     },
-    // Null possible (ex: tentative de connexion sur un email inconnu)
+    // May be null (e.g., login attempt with an unknown email)
     userId: {
       type: DataTypes.UUID,
       allowNull: true,
@@ -39,7 +39,7 @@ const AuditLog = sequelize.define(
   {
     tableName: 'audit_logs',
     timestamps: true,
-    updatedAt: false, // Journal immuable
+    updatedAt: false, // Immutable audit log
     underscored: true,
     indexes: [{ fields: ['user_id', 'created_at'] }, { fields: ['action'] }],
   }

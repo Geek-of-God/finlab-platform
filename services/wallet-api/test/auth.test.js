@@ -72,11 +72,11 @@ describe('API Auth (/api/auth)', () => {
     });
     assert.equal(loginRes.status, 200);
 
-    // Accès à /me sans token -> 401
+    // Access /me without a token -> 401
     const unauth = await request(app).get('/api/auth/me');
     assert.equal(unauth.status, 401);
 
-    // Accès à /me avec accessToken -> 200
+    // Access /me with an access token -> 200
     const me = await request(app)
       .get('/api/auth/me')
       .set('Authorization', `Bearer ${loginRes.body.accessToken}`);
@@ -84,7 +84,7 @@ describe('API Auth (/api/auth)', () => {
     assert.equal(me.body.user.email, 'fatou@example.com');
     assert.equal(me.body.wallet.balance, '0.0000');
 
-    // Accès à /me avec un refreshToken (interdit !) -> 401
+    // Access /me with a refresh token (forbidden) -> 401
     const wrongTokenType = await request(app)
       .get('/api/auth/me')
       .set('Authorization', `Bearer ${loginRes.body.refreshToken}`);
@@ -100,7 +100,7 @@ describe('API Auth (/api/auth)', () => {
 
     const oldRefresh = reg.body.refreshToken;
 
-    // 1. Rotation normale : oldRefresh -> newRefresh
+    // 1. Normal rotation: oldRefresh -> newRefresh
     const refreshed = await request(app)
       .post('/api/auth/refresh')
       .send({ refreshToken: oldRefresh });
@@ -110,19 +110,19 @@ describe('API Auth (/api/auth)', () => {
     assert.ok(refreshed.body.refreshToken);
     assert.notEqual(refreshed.body.refreshToken, oldRefresh);
 
-    // 2. Si quelqu'un rejoue oldRefresh (vol de token !), la session entière est révoquée
+    // 2. If someone reuses oldRefresh (token theft), revoke the entire session
     const reuseAttempt = await request(app)
       .post('/api/auth/refresh')
       .send({ refreshToken: oldRefresh });
     assert.equal(reuseAttempt.status, 401);
 
-    // Même newRefresh ne marche plus car la session a été révoquée
+    // Even newRefresh stops working because the session was revoked
     const afterRevoke = await request(app)
       .post('/api/auth/refresh')
       .send({ refreshToken: refreshed.body.refreshToken });
     assert.equal(afterRevoke.status, 401);
 
-    // 3. Reconnexion puis logout révoque le refreshToken
+    // 3. Re-login and logout revoke the refresh token
     const relogin = await request(app).post('/api/auth/login').send({
       email: 'moussa@example.com',
       password: 'Password123',

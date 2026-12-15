@@ -1,11 +1,11 @@
-// Classe d'erreur métier personnalisée.
-// Elle permet à nos services de lancer des erreurs HTTP précises (400, 401, 404, 409...)
-// que notre gestionnaire global dans app.js transformera automatiquement en JSON propre.
+// Custom business error class.
+// It lets services raise precise HTTP errors (400, 401, 404, 409, etc.)
+// that the global handler in app.js automatically converts into a clean JSON response.
 class AppError extends Error {
   /**
-   * @param {string} message - Message lisible par le client / développeur
-   * @param {number} statusCode - Code HTTP (ex: 400, 401, 403, 404, 409)
-   * @param {string} code - Code machine stable pour le front-end et les tests (ex: 'INSUFFICIENT_FUNDS')
+   * @param {string} message - Client/developer-readable message
+   * @param {number} statusCode - HTTP status code (e.g., 400, 401, 403, 404, 409)
+   * @param {string} code - Stable machine code for the frontend and tests (e.g., 'INSUFFICIENT_FUNDS')
    */
   constructor(message, statusCode = 400, code = 'BAD_REQUEST') {
     super(message);
@@ -13,7 +13,7 @@ class AppError extends Error {
     this.statusCode = statusCode;
     this.code = code;
 
-    // Préserve la stack trace exacte à l'endroit où l'erreur a été lancée
+    // Preserve the exact stack trace at the point where the error was thrown
     Error.captureStackTrace(this, this.constructor);
   }
 }
