@@ -5,20 +5,39 @@ const {
   validateIdempotencyKey,
   validateDescription,
   validateTransferInput,
+  validateHistoryQuery,
 } = require('../utils/validators');
 
 const router = express.Router();
 
-// All /api/wallet routes require a valid access token
 router.use(authenticate);
 
-// GET /api/wallet -> retrieve the user's own wallet and balance
 router.get('/', async (req, res) => {
   const result = await walletService.getMyWallet(req.user.id);
   return res.status(200).json(result);
 });
 
-// POST /api/wallet/deposit -> deposit (201 on creation, 200 for an idempotent replay)
+// GET /api/wallet/transactions?type=transfer&direction=in&page=1&limit=10
+router.get('/transactions', async (req, res) => {
+  const filters = validateHistoryQuery(req.query);
+  const result = await walletService.getTransactionHistory({
+    userId: req.user.id,
+    ...filters,
+  });
+  return res.status(200).json(result);
+});
+
+// GET /api/wallet/ledger?page=1&limit=10
+router.get('/ledger', async (req, res) => {
+  const { page, limit } = validateHistoryQuery(req.query);
+  const result = await walletService.getLedgerEntries({
+    userId: req.user.id,
+    page,
+    limit,
+  });
+  return res.status(200).json(result);
+});
+
 router.post('/deposit', async (req, res) => {
   const idempotencyKey = validateIdempotencyKey(req.get('Idempotency-Key'));
   const description = validateDescription(req.body?.description);
@@ -31,11 +50,9 @@ router.post('/deposit', async (req, res) => {
     ipAddress: req.ip,
   });
 
-  const status = result.idempotentReplay ? 200 : 201;
-  return res.status(status).json(result);
+  return res.status(result.idempotentReplay ? 200 : 201).json(result);
 });
 
-// POST /api/wallet/withdraw -> withdrawal
 router.post('/withdraw', async (req, res) => {
   const idempotencyKey = validateIdempotencyKey(req.get('Idempotency-Key'));
   const description = validateDescription(req.body?.description);
@@ -48,11 +65,9 @@ router.post('/withdraw', async (req, res) => {
     ipAddress: req.ip,
   });
 
-  const status = result.idempotentReplay ? 200 : 201;
-  return res.status(status).json(result);
+  return res.status(result.idempotentReplay ? 200 : 201).json(result);
 });
 
-// POST /api/wallet/transfer -> transfer to another user by email
 router.post('/transfer', async (req, res) => {
   const idempotencyKey = validateIdempotencyKey(req.get('Idempotency-Key'));
   const { recipientEmail, description } = validateTransferInput(req.body);
@@ -66,8 +81,7 @@ router.post('/transfer', async (req, res) => {
     ipAddress: req.ip,
   });
 
-  const status = result.idempotentReplay ? 200 : 201;
-  return res.status(status).json(result);
+  return res.status(result.idempotentReplay ? 200 : 201).json(result);
 });
 
 module.exports = router;

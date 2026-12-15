@@ -2,6 +2,7 @@ const express = require('express');
 const healthRoutes = require('./routes/health.routes');
 const authRoutes = require('./routes/auth.routes');
 const walletRoutes = require('./routes/wallet.routes');
+const adminRoutes = require('./routes/admin.routes');
 
 const app = express();
 
@@ -11,6 +12,7 @@ app.use(express.json({ limit: '100kb' }));
 app.use(healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/wallet', walletRoutes);
+app.use('/api/admin', adminRoutes);
 
 // 404 middleware
 app.use((req, res) => {

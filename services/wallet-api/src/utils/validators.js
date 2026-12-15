@@ -97,10 +97,68 @@ function validateTransferInput(body = {}) {
   };
 }
 
+
+
+
+
+const ALLOWED_TX_TYPES = new Set(['deposit', 'withdraw', 'transfer']);
+const ALLOWED_TX_STATUSES = new Set(['pending', 'completed', 'failed']);
+const ALLOWED_DIRECTIONS = new Set(['in', 'out']);
+
+/**
+ * Valide les paramètres de filtrage et de pagination pour l'historique.
+ */
+function validateHistoryQuery(query = {}) {
+  const page = query.page !== undefined ? Number(query.page) : 1;
+  const limit = query.limit !== undefined ? Number(query.limit) : 10;
+
+  if (!Number.isInteger(page) || page < 1) {
+    throw new AppError('Le paramètre page doit être un entier >= 1.', 400, 'VALIDATION_ERROR');
+  }
+
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+    throw new AppError('Le paramètre limit doit être compris entre 1 et 50.', 400, 'VALIDATION_ERROR');
+  }
+
+  const type = query.type ? String(query.type).trim() : null;
+  if (type && !ALLOWED_TX_TYPES.has(type)) {
+    throw new AppError('Filtre type invalide (deposit, withdraw, transfer).', 400, 'VALIDATION_ERROR');
+  }
+
+  const status = query.status ? String(query.status).trim() : null;
+  if (status && !ALLOWED_TX_STATUSES.has(status)) {
+    throw new AppError('Filtre status invalide (pending, completed, failed).', 400, 'VALIDATION_ERROR');
+  }
+
+  const direction = query.direction ? String(query.direction).trim().toLowerCase() : null;
+  if (direction && !ALLOWED_DIRECTIONS.has(direction)) {
+    throw new AppError('Filtre direction invalide (in, out).', 400, 'VALIDATION_ERROR');
+  }
+
+  let fromDate = null;
+  if (query.from) {
+    fromDate = new Date(query.from);
+    if (Number.isNaN(fromDate.getTime())) {
+      throw new AppError('Date "from" invalide.', 400, 'VALIDATION_ERROR');
+    }
+  }
+
+  let toDate = null;
+  if (query.to) {
+    toDate = new Date(query.to);
+    if (Number.isNaN(toDate.getTime())) {
+      throw new AppError('Date "to" invalide.', 400, 'VALIDATION_ERROR');
+    }
+  }
+
+  return { page, limit, type, status, direction, fromDate, toDate };
+}
+
 module.exports = {
   validateRegisterInput,
   validateLoginInput,
   validateIdempotencyKey,
   validateDescription,
   validateTransferInput,
+  validateHistoryQuery,
 };

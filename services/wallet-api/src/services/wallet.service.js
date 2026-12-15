@@ -1,22 +1,16 @@
 const crypto = require('node:crypto');
-const { sequelize, User, Wallet, Transaction } = require('../models');
+const { Op } = require('sequelize');
+const { sequelize, User, Wallet, Transaction, LedgerEntry } = require('../models');
 const money = require('../utils/money');
 const AppError = require('../utils/AppError');
 const { logAudit } = require('./audit.service');
+const ledgerService = require('./ledger.service');
 
-/**
- * Generates a readable, unique business reference (e.g., TXN-1765474920123-A4F9C21B).
- */
 function generateReference() {
   const suffix = crypto.randomBytes(4).toString('hex').toUpperCase();
   return `TXN-${Date.now()}-${suffix}`;
 }
 
-/**
- * Computes a deterministic fingerprint for the requested operation.
- * Detects when a client reuses an Idempotency-Key with a different amount
- * or recipient (forbidden case -> 409).
- */
 function computeRequestHash(payload) {
   return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 }
@@ -30,8 +24,8 @@ function sanitizeWallet(wallet) {
   };
 }
 
-function sanitizeTransaction(tx) {
-  return {
+function sanitizeTransaction(tx, viewerWalletId = null) {
+  const base = {
     id: tx.id,
     reference: tx.reference,
     type: tx.type,
@@ -44,11 +38,15 @@ function sanitizeTransaction(tx) {
     description: tx.description,
     createdAt: tx.createdAt,
   };
+
+  // Indique au front-end si l'argent est entré ('IN') ou sorti ('OUT') pour ce wallet
+  if (viewerWalletId) {
+    base.directionForUser = tx.destinationWalletId === viewerWalletId ? 'IN' : 'OUT';
+  }
+
+  return base;
 }
 
-/**
- * Handles the case where a transaction with the same Idempotency-Key already exists for this user.
- */
 async function buildIdempotentReplayResponse(existingTx, expectedHash, userId) {
   const savedHash = existingTx.metadata?.requestHash;
 
@@ -69,14 +67,9 @@ async function buildIdempotentReplayResponse(existingTx, expectedHash, userId) {
   };
 }
 
-/**
- * Wraps every financial operation in an atomic SQL transaction with idempotency-key handling
- * (including when two identical requests arrive in the same millisecond).
- */
 async function executeIdempotentTransaction({ userId, idempotencyKey, requestHash, work }) {
   try {
     return await sequelize.transaction(async (t) => {
-      // 1. Check whether the key already exists in the current transaction
       const existing = await Transaction.findOne({
         where: { initiatedByUserId: userId, idempotencyKey },
         transaction: t,
@@ -86,14 +79,10 @@ async function executeIdempotentTransaction({ userId, idempotencyKey, requestHas
         return buildIdempotentReplayResponse(existing, requestHash, userId);
       }
 
-      // 2. Execute the atomic financial operation
       const result = await work(t);
       return { ...result, idempotentReplay: false };
     });
   } catch (error) {
-    // Safety net for simultaneous double-click requests: if two requests pass
-    // findOne at the same time, the PostgreSQL unique index blocks the second (23505).
-    // We then reload the winning transaction already committed by the first request.
     if (error.name === 'SequelizeUniqueConstraintError') {
       const winner = await Transaction.findOne({
         where: { initiatedByUserId: userId, idempotencyKey },
@@ -115,18 +104,12 @@ function assertWalletActive(wallet, label = 'Le wallet') {
   }
 }
 
-/**
- * Returns the connected user's wallet.
- */
 async function getMyWallet(userId) {
   const wallet = await Wallet.findOne({ where: { userId } });
   assertWalletActive(wallet);
   return { wallet: sanitizeWallet(wallet) };
 }
 
-/**
- * Deposits money into the connected user's wallet.
- */
 async function deposit({ userId, amount, description = null, idempotencyKey, ipAddress }) {
   const parsedAmount = money.parsePositiveAmount(amount);
   const amountDb = money.toDbString(parsedAmount);
@@ -137,8 +120,6 @@ async function deposit({ userId, amount, description = null, idempotencyKey, ipA
     idempotencyKey,
     requestHash,
     work: async (t) => {
-      // IMPORTANT: use a pessimistic FOR UPDATE lock without "include"
-      // (PostgreSQL forbids FOR UPDATE with a LEFT OUTER JOIN).
       const wallet = await Wallet.findOne({
         where: { userId },
         lock: t.LOCK.UPDATE,
@@ -167,6 +148,15 @@ async function deposit({ userId, amount, description = null, idempotencyKey, ipA
         { transaction: t }
       );
 
+      // Enregistre la double entrée comptable dans la MÊME transaction SQL
+      await ledgerService.recordDepositEntries({
+        transactionId: tx.id,
+        walletId: wallet.id,
+        amountDb,
+        balanceAfter: newBalance,
+        transaction: t,
+      });
+
       await logAudit({
         userId,
         action: 'WALLET_DEPOSIT',
@@ -178,16 +168,13 @@ async function deposit({ userId, amount, description = null, idempotencyKey, ipA
       });
 
       return {
-        transaction: sanitizeTransaction(tx),
+        transaction: sanitizeTransaction(tx, wallet.id),
         wallet: sanitizeWallet(wallet),
       };
     },
   });
 }
 
-/**
- * Withdraws money from the connected user's wallet.
- */
 async function withdraw({ userId, amount, description = null, idempotencyKey, ipAddress }) {
   const parsedAmount = money.parsePositiveAmount(amount);
   const amountDb = money.toDbString(parsedAmount);
@@ -230,6 +217,14 @@ async function withdraw({ userId, amount, description = null, idempotencyKey, ip
         { transaction: t }
       );
 
+      await ledgerService.recordWithdrawEntries({
+        transactionId: tx.id,
+        walletId: wallet.id,
+        amountDb,
+        balanceAfter: newBalance,
+        transaction: t,
+      });
+
       await logAudit({
         userId,
         action: 'WALLET_WITHDRAW',
@@ -241,17 +236,13 @@ async function withdraw({ userId, amount, description = null, idempotencyKey, ip
       });
 
       return {
-        transaction: sanitizeTransaction(tx),
+        transaction: sanitizeTransaction(tx, wallet.id),
         wallet: sanitizeWallet(wallet),
       };
     },
   });
 }
 
-/**
- * Performs an atomic transfer between the connected user's wallet and a recipient's wallet.
- * Uses ascending UUID lock ordering to prevent deadlocks.
- */
 async function transfer({ userId, recipientEmail, amount, description = null, idempotencyKey, ipAddress }) {
   const parsedAmount = money.parsePositiveAmount(amount);
   const amountDb = money.toDbString(parsedAmount);
@@ -266,7 +257,6 @@ async function transfer({ userId, recipientEmail, amount, description = null, id
     idempotencyKey,
     requestHash,
     work: async (t) => {
-      // 1. Find both wallet IDs without acquiring locks yet
       const senderWalletMeta = await Wallet.findOne({
         where: { userId },
         attributes: ['id'],
@@ -302,9 +292,6 @@ async function transfer({ userId, recipientEmail, amount, description = null, id
         );
       }
 
-      // 2. ANTI-DEADLOCK: always sort the two UUIDs in ascending alphabetical order
-      // before acquiring FOR UPDATE locks. If Alice pays Bob while Bob pays Alice,
-      // both transactions lock in the SAME order -> zero deadlocks.
       const sortedIds = [senderWalletMeta.id, recipientWalletMeta.id].sort();
       const firstLocked = await Wallet.findByPk(sortedIds[0], {
         lock: t.LOCK.UPDATE,
@@ -323,16 +310,19 @@ async function transfer({ userId, recipientEmail, amount, description = null, id
       assertWalletActive(sourceWallet, 'Votre wallet');
       assertWalletActive(destinationWallet, 'Le wallet destinataire');
 
-      // 3. Verify the balance AFTER acquiring the lock (prevents double-spend races)
       if (!money.isGreaterThanOrEqual(sourceWallet.balance, parsedAmount)) {
         throw new AppError('Solde insuffisant pour effectuer ce transfert.', 400, 'INSUFFICIENT_FUNDS');
       }
 
-      // 4. Update both balances in the same atomic transaction
-      sourceWallet.balance = money.toDbString(money.subtract(sourceWallet.balance, parsedAmount));
-      destinationWallet.balance = money.toDbString(
+      const sourceNewBalance = money.toDbString(
+        money.subtract(sourceWallet.balance, parsedAmount)
+      );
+      const destNewBalance = money.toDbString(
         money.add(destinationWallet.balance, parsedAmount)
       );
+
+      sourceWallet.balance = sourceNewBalance;
+      destinationWallet.balance = destNewBalance;
 
       await sourceWallet.save({ transaction: t });
       await destinationWallet.save({ transaction: t });
@@ -354,6 +344,16 @@ async function transfer({ userId, recipientEmail, amount, description = null, id
         { transaction: t }
       );
 
+      await ledgerService.recordTransferEntries({
+        transactionId: tx.id,
+        sourceWalletId: sourceWallet.id,
+        destinationWalletId: destinationWallet.id,
+        amountDb,
+        sourceBalanceAfter: sourceNewBalance,
+        destinationBalanceAfter: destNewBalance,
+        transaction: t,
+      });
+
       await logAudit({
         userId,
         action: 'WALLET_TRANSFER',
@@ -369,11 +369,115 @@ async function transfer({ userId, recipientEmail, amount, description = null, id
       });
 
       return {
-        transaction: sanitizeTransaction(tx),
+        transaction: sanitizeTransaction(tx, sourceWallet.id),
         wallet: sanitizeWallet(sourceWallet),
       };
     },
   });
+}
+
+/**
+ * Retourne l'historique paginé et filtré des transactions du wallet de l'utilisateur
+ * (inclut les dépôts, retraits, transferts envoyés ET transferts reçus).
+ */
+async function getTransactionHistory({
+  userId,
+  page = 1,
+  limit = 10,
+  type = null,
+  status = null,
+  direction = null,
+  fromDate = null,
+  toDate = null,
+}) {
+  const wallet = await Wallet.findOne({ where: { userId } });
+  if (!wallet) {
+    throw new AppError('Wallet introuvable.', 404, 'WALLET_NOT_FOUND');
+  }
+
+  const where = {};
+
+  // Direction IN = crédit reçu sur ce wallet ; OUT = débit parti de ce wallet
+  if (direction === 'in') {
+    where.destinationWalletId = wallet.id;
+  } else if (direction === 'out') {
+    where.sourceWalletId = wallet.id;
+  } else {
+    where[Op.or] = [
+      { sourceWalletId: wallet.id },
+      { destinationWalletId: wallet.id },
+    ];
+  }
+
+  if (type) where.type = type;
+  if (status) where.status = status;
+
+  if (fromDate || toDate) {
+    where.createdAt = {};
+    if (fromDate) where.createdAt[Op.gte] = fromDate;
+    if (toDate) where.createdAt[Op.lte] = toDate;
+  }
+
+  const offset = (page - 1) * limit;
+
+  const { count, rows } = await Transaction.findAndCountAll({
+    where,
+    order: [
+      ['createdAt', 'DESC'],
+      ['id', 'DESC'],
+    ],
+    limit,
+    offset,
+  });
+
+  return {
+    items: rows.map((tx) => sanitizeTransaction(tx, wallet.id)),
+    pagination: {
+      page,
+      limit,
+      totalItems: count,
+      totalPages: Math.max(1, Math.ceil(count / limit)),
+    },
+  };
+}
+
+/**
+ * Retourne les écritures du grand livre (DEBIT/CREDIT) appartenant au wallet de l'utilisateur.
+ */
+async function getLedgerEntries({ userId, page = 1, limit = 10 }) {
+  const wallet = await Wallet.findOne({ where: { userId } });
+  if (!wallet) {
+    throw new AppError('Wallet introuvable.', 404, 'WALLET_NOT_FOUND');
+  }
+
+  const offset = (page - 1) * limit;
+
+  const { count, rows } = await LedgerEntry.findAndCountAll({
+    where: { walletId: wallet.id },
+    order: [
+      ['createdAt', 'DESC'],
+      ['id', 'DESC'],
+    ],
+    limit,
+    offset,
+  });
+
+  return {
+    items: rows.map((entry) => ({
+      id: entry.id,
+      transactionId: entry.transactionId,
+      direction: entry.direction,
+      amount: entry.amount,
+      balanceAfter: entry.balanceAfter,
+      createdAt: entry.createdAt,
+    })),
+    pagination: {
+      page,
+      limit,
+      totalItems: count,
+      totalPages: Math.max(1, Math.ceil(count / limit)),
+    },
+  };
 }
 
 module.exports = {
@@ -381,4 +485,6 @@ module.exports = {
   deposit,
   withdraw,
   transfer,
+  getTransactionHistory,
+  getLedgerEntries,
 };
