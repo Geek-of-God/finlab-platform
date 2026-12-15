@@ -37,4 +37,5 @@ module.exports = {
   // bcrypt cost: 10-12 in development/production, lower in tests for speed
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS) || 10,
   reconciliationCron: process.env.RECONCILIATION_CRON || '*/10 * * * *',
+  corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
 };
