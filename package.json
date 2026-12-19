@@ -1,0 +1,11 @@
+{
+  "name": "finlab-platform",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix apps/web run dev",
+    "build": "npm --prefix apps/web run build",
+    "dev:api": "npm --prefix services/wallet-api run dev",
+    "test:api": "npm --prefix services/wallet-api test"
+  }
+}
