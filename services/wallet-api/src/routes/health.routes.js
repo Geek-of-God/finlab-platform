@@ -4,6 +4,15 @@ const { sequelize } = require('../config/database');
 const router = express.Router();
 
 // Health probe: verifies that the API responds and PostgreSQL is reachable
+router.get('/', (req, res) => {
+  res.status(200).json({
+    service: 'finlab-wallet-api',
+    status: 'ok',
+    health: '/health',
+    docs: '/api-docs',
+  });
+});
+
 router.get('/health', async (req, res) => {
     try{
         await sequelize.authenticate();

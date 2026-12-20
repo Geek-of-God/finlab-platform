@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
+import TransactionsPage from './pages/TransactionsPage'; // 1. Nouvel import (Bloc 9)
 
 export default function App() {
   return (
@@ -24,11 +25,12 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              {/* 2. On remplace DashboardPage par TransactionsPage ici */}
               <Route
                 path="/transactions"
                 element={
                   <ProtectedRoute>
-                    <DashboardPage />
+                    <TransactionsPage />
                   </ProtectedRoute>
                 }
               />

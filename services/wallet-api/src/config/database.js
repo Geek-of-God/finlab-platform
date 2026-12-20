@@ -1,11 +1,17 @@
 const { Sequelize } = require('sequelize');
 const env = require('./env');
 
-// Single Sequelize instance shared throughout the wallet-api service
 const sequelize = new Sequelize(env.databaseUrl, {
   dialect: 'postgres',
-  // Disable SQL logs during tests to keep the Mocha output readable
   logging: env.nodeEnv === 'development' ? (msg) => console.log(`[SQL] ${msg}`) : false,
+  dialectOptions: env.databaseSsl
+    ? {
+        ssl: {
+          require: true,
+          rejectUnauthorized: false,
+        },
+      }
+    : {},
   pool: {
     max: 10,
     min: 0,
