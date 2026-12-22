@@ -4,6 +4,12 @@ Plateforme fintech orientée gestion de portefeuilles, opérations financières 
 
 Le dépôt regroupe une API Wallet et son interface web. Le front-end communique avec l’API via HTTP et utilise `VITE_API_URL` pour configurer son adresse.
 
+## Déploiements
+
+- **Application Web (React + Vite)** : [https://web-tau-ten-25.vercel.app](https://web-tau-ten-25.vercel.app)
+- **Documentation API (Swagger UI)** : [https://finlab-wallet-api.onrender.com/api-docs](https://finlab-wallet-api.onrender.com/api-docs)
+- **Sonde de santé** : [https://finlab-wallet-api.onrender.com/health](https://finlab-wallet-api.onrender.com/health)
+
 ## Ce que propose le projet
 
 - **Une API Wallet** construite avec Node.js, Express 5, PostgreSQL et Sequelize.
