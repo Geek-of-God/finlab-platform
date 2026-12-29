@@ -2,9 +2,9 @@ const { rateLimit } = require('express-rate-limit');
 const env = require('../config/env');
 
 /**
- * En environnement de test (Mocha), on saute le rate-limiting par défaut pour ne pas
- * bloquer nos suites de tests... SAUF si le test envoie explicitement le header
- * `x-enable-rate-limit: true` pour tester le blocage 429 !
+ * In a test environment (Mocha), skip the default rate limiting to avoid
+ * blocking the test suites... UNLESS the test explicitly sends the
+ * `x-enable-rate-limit: true` header to test the 429 response!
  */
 function shouldSkipRateLimit(req) {
   if (env.nodeEnv === 'test') {
@@ -14,11 +14,11 @@ function shouldSkipRateLimit(req) {
 }
 
 /**
- * Limiteur global sur toute l'API : protège contre les abus et le scraping.
+ * Global limiter for the entire API: protects against abuse and scraping.
  */
 const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // Fenêtre glissante de 15 minutes
-  limit: 200,               // Max 200 requêtes par IP par fenêtre
+  windowMs: 15 * 60 * 1000, // 15-minute sliding window
+  limit: 200,               // Maximum of 200 requests per IP per window
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   skip: (req) => req.path === '/health' || shouldSkipRateLimit(req),
@@ -31,12 +31,12 @@ const apiLimiter = rateLimit({
 });
 
 /**
- * Limiteur strict sur l'authentification (/login, /register, /refresh) :
- * freine les attaques par force brute sur les mots de passe.
+ * Strict authentication limiter (/login, /register, /refresh):
+ * slows down brute-force password attacks.
  */
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: env.nodeEnv === 'test' ? 3 : 20, // Seuil bas en test ciblé, 20 en prod
+  limit: env.nodeEnv === 'test' ? 3 : 20, // Low threshold for targeted tests, 20 in production
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   skip: shouldSkipRateLimit,

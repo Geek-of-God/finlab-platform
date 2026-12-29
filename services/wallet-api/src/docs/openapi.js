@@ -1,7 +1,7 @@
 /**
- * Spécification OpenAPI 3.0.3 complète du service wallet-api.
- * Permet d'afficher la documentation interactive Swagger UI (/api-docs)
- * et d'exporter le contrat JSON (/api/openapi.json) pour Postman.
+ * Complete OpenAPI 3.0.3 specification for the wallet-api service.
+ * Displays the interactive Swagger UI documentation (/api-docs)
+ * and exports the JSON contract (/api/openapi.json) for Postman.
  */
 const openapiSpec = {
   openapi: '3.0.3',

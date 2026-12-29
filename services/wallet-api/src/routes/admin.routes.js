@@ -8,7 +8,7 @@ const router = express.Router();
 
 router.use(authenticate, requireRole('admin'));
 
-// POST /api/admin/reconciliation/run -> lance la réconciliation à la demande
+// POST /api/admin/reconciliation/run -> starts reconciliation on demand
 router.post('/reconciliation/run', async (req, res) => {
   const report = await runReconciliation({
     triggeredByUserId: req.user.id,

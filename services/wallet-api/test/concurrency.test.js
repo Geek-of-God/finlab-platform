@@ -30,8 +30,8 @@ describe('Tests de concurrence PostgreSQL (Race conditions & Deadlocks)', () => 
       .set('Idempotency-Key', 'conc-dep-001')
       .send({ amount: 1000 });
 
-    // Lance deux transferts concurrents avec deux clés d'idempotence DIFFÉRENTES
-    // qui tentent tous les deux de dépenser les mêmes 1000 FCFA
+    // Start two concurrent transfers with DIFFERENT idempotency keys
+    // that both try to spend the same 1000 FCFA
     const [res1, res2] = await Promise.all([
       request(app)
         .post('/api/wallet/transfer')
@@ -46,19 +46,19 @@ describe('Tests de concurrence PostgreSQL (Race conditions & Deadlocks)', () => 
     ]);
 
     const statuses = [res1.status, res2.status].sort();
-    // Exactement UN succès (201) et UN refus pour solde insuffisant (400)
+    // Exactly ONE success (201) and ONE insufficient-funds refusal (400)
     assert.deepEqual(statuses, [201, 400]);
 
     const failed = res1.status === 400 ? res1 : res2;
     assert.equal(failed.body.error, 'INSUFFICIENT_FUNDS');
 
-    // Solde final d'Alice doit être exactement 300.0000 (jamais -400 !)
+    // Alice's final balance must be exactly 300.0000 (never -400!)
     const aliceWallet = await request(app)
       .get('/api/wallet')
       .set('Authorization', `Bearer ${alice.accessToken}`);
     assert.equal(aliceWallet.body.wallet.balance, '300.0000');
 
-    // Réconciliation comptable doit être 100 % OK
+    // Accounting reconciliation must be 100% OK
     const report = await runReconciliation();
     assert.equal(report.status, 'OK');
     assert.equal(report.discrepancyCount, 0);
@@ -80,7 +80,7 @@ describe('Tests de concurrence PostgreSQL (Race conditions & Deadlocks)', () => 
       .set('Idempotency-Key', 'cross-dep-b')
       .send({ amount: 1000 });
 
-    // 3 vagues de transferts croisés simultanés dans les deux sens
+    // 3 waves of simultaneous cross-transfers in both directions
     for (let i = 1; i <= 3; i += 1) {
       const [aToB, bToA] = await Promise.all([
         request(app)
@@ -99,8 +99,8 @@ describe('Tests de concurrence PostgreSQL (Race conditions & Deadlocks)', () => 
       assert.equal(bToA.status, 201);
     }
 
-    // Alice : 1000 - 3*200 + 3*150 = 850.0000
-    // Bob   : 1000 + 3*200 - 3*150 = 1150.0000
+    // Alice: 1000 - 3*200 + 3*150 = 850.0000
+    // Bob:   1000 + 3*200 - 3*150 = 1150.0000
     const aliceWallet = await request(app)
       .get('/api/wallet')
       .set('Authorization', `Bearer ${alice.accessToken}`);
@@ -125,7 +125,7 @@ describe('Tests de concurrence PostgreSQL (Race conditions & Deadlocks)', () => 
       .set('Idempotency-Key', 'sim-idem-dep')
       .send({ amount: 1000 });
 
-    // Deux appels parallèles rigoureusement identiques
+    // Two strictly identical parallel calls
     const [r1, r2] = await Promise.all([
       request(app)
         .post('/api/wallet/transfer')
@@ -152,7 +152,7 @@ describe('Tests de concurrence PostgreSQL (Race conditions & Deadlocks)', () => 
     assert.equal(aliceWallet.body.wallet.balance, '600.0000');
     assert.equal(bobWallet.body.wallet.balance, '400.0000');
 
-    // 1 dépôt + 1 seul transfert
+    // 1 deposit + 1 single transfer
     const txCount = await Transaction.count();
     assert.equal(txCount, 2);
 

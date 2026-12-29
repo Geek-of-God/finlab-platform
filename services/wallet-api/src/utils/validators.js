@@ -106,7 +106,7 @@ const ALLOWED_TX_STATUSES = new Set(['pending', 'completed', 'failed']);
 const ALLOWED_DIRECTIONS = new Set(['in', 'out']);
 
 /**
- * Valide les paramètres de filtrage et de pagination pour l'historique.
+ * Validates filtering and pagination parameters for transaction history.
  */
 function validateHistoryQuery(query = {}) {
   const page = query.page !== undefined ? Number(query.page) : 1;

@@ -39,7 +39,7 @@ function sanitizeTransaction(tx, viewerWalletId = null) {
     createdAt: tx.createdAt,
   };
 
-  // Indique au front-end si l'argent est entré ('IN') ou sorti ('OUT') pour ce wallet
+  // Indicates to the frontend whether money entered ('IN') or left ('OUT') this wallet
   if (viewerWalletId) {
     base.directionForUser = tx.destinationWalletId === viewerWalletId ? 'IN' : 'OUT';
   }
@@ -148,7 +148,7 @@ async function deposit({ userId, amount, description = null, idempotencyKey, ipA
         { transaction: t }
       );
 
-      // Enregistre la double entrée comptable dans la MÊME transaction SQL
+      // Records the double-entry accounting in the SAME SQL transaction
       await ledgerService.recordDepositEntries({
         transactionId: tx.id,
         walletId: wallet.id,
@@ -377,8 +377,8 @@ async function transfer({ userId, recipientEmail, amount, description = null, id
 }
 
 /**
- * Retourne l'historique paginé et filtré des transactions du wallet de l'utilisateur
- * (inclut les dépôts, retraits, transferts envoyés ET transferts reçus).
+ * Returns the user's wallet transaction history with pagination and filters
+ * (including deposits, withdrawals, sent transfers, AND received transfers).
  */
 async function getTransactionHistory({
   userId,
@@ -397,7 +397,7 @@ async function getTransactionHistory({
 
   const where = {};
 
-  // Direction IN = crédit reçu sur ce wallet ; OUT = débit parti de ce wallet
+  // Direction IN = credit received into this wallet; OUT = debit sent from this wallet
   if (direction === 'in') {
     where.destinationWalletId = wallet.id;
   } else if (direction === 'out') {
@@ -442,7 +442,7 @@ async function getTransactionHistory({
 }
 
 /**
- * Retourne les écritures du grand livre (DEBIT/CREDIT) appartenant au wallet de l'utilisateur.
+ * Returns the general-ledger entries (DEBIT/CREDIT) belonging to the user's wallet.
  */
 async function getLedgerEntries({ userId, page = 1, limit = 10 }) {
   const wallet = await Wallet.findOne({ where: { userId } });

@@ -42,7 +42,7 @@ describe('Ledger double entrée, Historique & Réconciliation', () => {
       .set('Idempotency-Key', 'led-wd-001')
       .send({ amount: 100 });
 
-    // 3 opérations = 6 lignes exactement dans ledger_entries
+    // 3 operations = exactly 6 rows in ledger_entries
     const entries = await LedgerEntry.findAll();
     assert.equal(entries.length, 6);
 
@@ -78,7 +78,7 @@ describe('Ledger double entrée, Historique & Réconciliation', () => {
       .set('Idempotency-Key', 'hist-tr-002')
       .send({ recipientEmail: 'bob@example.com', amount: 200 });
 
-    // Pagination page=1&limit=2 sur les 3 transactions d'Alice
+    // Pagination page=1&limit=2 for Alice's 3 transactions
     const alicePage1 = await request(app)
       .get('/api/wallet/transactions?page=1&limit=2')
       .set('Authorization', `Bearer ${alice.accessToken}`);
@@ -88,7 +88,7 @@ describe('Ledger double entrée, Historique & Réconciliation', () => {
     assert.equal(alicePage1.body.pagination.totalItems, 3);
     assert.equal(alicePage1.body.pagination.totalPages, 2);
 
-    // Filtre par type=transfer et direction=in côté Bob
+    // Filter by type=transfer and direction=in for Bob
     const bobReceived = await request(app)
       .get('/api/wallet/transactions?type=transfer&direction=in')
       .set('Authorization', `Bearer ${bob.accessToken}`);
@@ -97,14 +97,14 @@ describe('Ledger double entrée, Historique & Réconciliation', () => {
     assert.equal(bobReceived.body.items.length, 2);
     assert.equal(bobReceived.body.items[0].directionForUser, 'IN');
 
-    // Relevé ledger personnel d'Alice
+    // Alice's personal ledger statement
     const aliceLedger = await request(app)
       .get('/api/wallet/ledger')
       .set('Authorization', `Bearer ${alice.accessToken}`);
     assert.equal(aliceLedger.status, 200);
     assert.equal(aliceLedger.body.items.length, 3);
 
-    // Filtre invalide -> 400
+    // Invalid filter -> 400
     const badFilter = await request(app)
       .get('/api/wallet/transactions?type=pirate')
       .set('Authorization', `Bearer ${alice.accessToken}`);
@@ -120,7 +120,7 @@ describe('Ledger double entrée, Historique & Réconciliation', () => {
       .set('Idempotency-Key', 'rec-dep-001')
       .send({ amount: 1000 });
 
-    // 1. Cas sain : solde == somme du ledger
+    // 1. Healthy case: balance == ledger sum
     const okReport = await runReconciliation();
     assert.equal(okReport.status, 'OK');
     assert.equal(okReport.checkedWallets, 1);
@@ -130,7 +130,7 @@ describe('Ledger double entrée, Historique & Réconciliation', () => {
     const auditCount = await AuditLog.count({ where: { action: 'RECONCILIATION_RUN' } });
     assert.equal(auditCount, 1);
 
-    // 2. Simulation de corruption/fraude directe en base sans écriture dans le ledger
+    // 2. Simulate direct database corruption/fraud without a ledger entry
     await Wallet.update({ balance: '9999.0000' }, { where: { id: alice.wallet.id } });
 
     const alertReport = await runReconciliation();
@@ -145,13 +145,13 @@ describe('Ledger double entrée, Historique & Réconciliation', () => {
     const normalUser = await createUser('User', 'user@example.com');
     const adminUser = await createUser('Admin', 'admin@example.com');
 
-    // Utilisateur standard -> 403 Forbidden
+    // Standard user -> 403 Forbidden
     const forbidden = await request(app)
       .post('/api/admin/reconciliation/run')
       .set('Authorization', `Bearer ${normalUser.accessToken}`);
     assert.equal(forbidden.status, 403);
 
-    // Passe le compte en admin en base
+    // Promote the account to admin in the database
     await User.update({ role: 'admin' }, { where: { id: adminUser.user.id } });
 
     const allowed = await request(app)

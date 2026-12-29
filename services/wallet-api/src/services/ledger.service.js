@@ -1,9 +1,9 @@
 const { LedgerEntry } = require('../models');
 
 /**
- * Enregistre les 2 écritures comptables (DEBIT + CREDIT) d'un dépôt.
- * L'argent arrive de l'extérieur (compte technique SYSTEM_FLOAT débité)
- * vers le wallet du client (USER_WALLET crédité).
+ * Records the 2 accounting entries (DEBIT + CREDIT) for a deposit.
+ * Money comes from outside (the SYSTEM_FLOAT technical account is debited)
+ * and goes to the customer's wallet (USER_WALLET is credited).
  */
 async function recordDepositEntries({
   transactionId,
@@ -36,8 +36,8 @@ async function recordDepositEntries({
 }
 
 /**
- * Enregistre les 2 écritures comptables d'un retrait.
- * Le wallet client est débité et le compte technique SYSTEM_FLOAT est crédité.
+ * Records the 2 accounting entries for a withdrawal.
+ * The customer's wallet is debited and the SYSTEM_FLOAT technical account is credited.
  */
 async function recordWithdrawEntries({
   transactionId,
@@ -70,8 +70,8 @@ async function recordWithdrawEntries({
 }
 
 /**
- * Enregistre les 2 écritures comptables d'un transfert entre deux clients.
- * L'expéditeur est débité et le destinataire est crédité du même montant exact.
+ * Records the 2 accounting entries for a transfer between two customers.
+ * The sender is debited and the recipient is credited with the exact same amount.
  */
 async function recordTransferEntries({
   transactionId,

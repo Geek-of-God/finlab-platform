@@ -1,6 +1,6 @@
-// Script sûr pour initialiser les tables manquantes lors d'un premier déploiement Cloud
-// (ex: Render). Contrairement à sync({ force: true }) ou sync({ alter: true }),
-// sync() seul crée uniquement les tables qui n'existent pas encore, sans rien supprimer.
+// Safe script for initializing missing tables during a first cloud deployment
+// (e.g. Render). Unlike sync({ force: true }) or sync({ alter: true }),
+// sync() only creates tables that do not exist yet and deletes nothing.
 const { sequelize } = require('../models');
 
 async function initDatabase() {

@@ -4,13 +4,13 @@ const money = require('../utils/money');
 const { logAudit } = require('./audit.service');
 
 /**
- * Exécute la réconciliation comptable complète :
- * 1. Vérifie que SUM(tous les CREDIT) === SUM(tous les DEBIT) dans le ledger global.
- * 2. Pour chaque wallet utilisateur, compare `wallet.balance` à `SUM(CREDIT) - SUM(DEBIT)`.
- * 3. Journalise le résultat dans audit_logs et signale toute anomalie.
+ * Runs complete accounting reconciliation:
+ * 1. Verifies that SUM(all CREDIT) === SUM(all DEBIT) in the global ledger.
+ * 2. For each user wallet, compares `wallet.balance` with `SUM(CREDIT) - SUM(DEBIT)`.
+ * 3. Records the result in audit_logs and reports any anomaly.
  */
 async function runReconciliation({ triggeredByUserId = null, ipAddress = null } = {}) {
-  // Agrège en une seule requête SQL tous les débits et crédits groupés par (wallet_id, direction)
+  // Aggregates all debits and credits grouped by (wallet_id, direction) in one SQL query
   const aggregatedRows = await sequelize.query(
     `SELECT wallet_id, direction, COALESCE(SUM(amount), 0) AS total
      FROM ledger_entries
@@ -21,7 +21,7 @@ async function runReconciliation({ triggeredByUserId = null, ipAddress = null } 
   let globalTotalDebit = money.toDecimal('0');
   let globalTotalCredit = money.toDecimal('0');
 
-  // Stocke les sommes par walletId : { [walletId]: { debit: Decimal, credit: Decimal } }
+  // Stores totals by walletId: { [walletId]: { debit: Decimal, credit: Decimal } }
   const totalsByWallet = new Map();
 
   for (const row of aggregatedRows) {

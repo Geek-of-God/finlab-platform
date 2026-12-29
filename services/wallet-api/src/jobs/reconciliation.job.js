@@ -3,8 +3,8 @@ const env = require('../config/env');
 const { runReconciliation } = require('../services/reconciliation.service');
 
 /**
- * Démarre la tâche planifiée de réconciliation.
- * Retourne l'objet tâche pour pouvoir l'arrêter proprement lors du shutdown serveur.
+ * Starts the scheduled reconciliation task.
+ * Returns the task object so it can be stopped cleanly during server shutdown.
  */
 function startReconciliationJob() {
   if (!cron.validate(env.reconciliationCron)) {

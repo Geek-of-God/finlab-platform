@@ -1,8 +1,8 @@
 const { sequelize } = require('../../src/models');
 
 /**
- * Vide toutes les tables de la base de test dans l'ordre inverse des clés étrangères.
- * On évite TRUNCATE TABLE qui pose un verrou ACCESS EXCLUSIVE bloquant sous forte charge.
+ * Clears all test database tables in reverse foreign-key dependency order.
+ * TRUNCATE TABLE is avoided because it acquires an ACCESS EXCLUSIVE lock that blocks under heavy load.
  */
 async function resetDatabase() {
   await sequelize.transaction(async (t) => {

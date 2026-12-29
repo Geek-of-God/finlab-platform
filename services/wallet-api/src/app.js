@@ -13,14 +13,14 @@ const openapiSpec = require('./docs/openapi');
 
 const app = express();
 
-// Indispensable derrière un reverse proxy (Render, Railway, Nginx) pour que req.ip
-// et express-rate-limit voient la vraie IP du client et non celle du proxy
+// Required behind a reverse proxy (Render, Railway, Nginx) so req.ip
+// and express-rate-limit see the client's real IP instead of the proxy IP
 app.set('trust proxy', 1);
 
-// 1. En-têtes de sécurité HTTP (supprime X-Powered-By, ajoute X-Content-Type-Options, etc.)
+// 1. HTTP security headers (remove X-Powered-By, add X-Content-Type-Options, etc.)
 app.use(helmet());
 
-// 2. CORS strict : n'autorise que les origines explicitement listées dans CORS_ORIGIN
+// 2. Strict CORS: allow only the origins explicitly listed in CORS_ORIGIN
 const allowedOrigins = env.corsOrigin
   .split(',')
   .map((origin) => origin.trim())
@@ -29,7 +29,7 @@ const allowedOrigins = env.corsOrigin
 app.use(
   cors({
     origin(origin, callback) {
-      // Autorise les appels sans Origin (Supertest, Postman, curl, appels serveur-à-serveur)
+      // Allow requests without Origin (Supertest, Postman, curl, server-to-server calls)
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
@@ -39,18 +39,18 @@ app.use(
   })
 );
 
-// 3. Limitation de débit globale puis parseur JSON borné à 100 ko
+// 3. Global rate limiting, then a JSON parser limited to 100 KB
 app.use('/api', apiLimiter);
 app.use(express.json({ limit: '100kb' }));
 
 
-// Documentation OpenAPI brute (utile pour Postman / tests)
+// Raw OpenAPI documentation (useful for Postman / tests)
 app.get('/api/openapi.json', (req, res) => {
   res.status(200).json(openapiSpec);
 });
 
-// Interface Swagger UI : on retire uniquement le header CSP sur /api-docs pour que
-// Swagger UI puisse charger ses scripts/styles tout en gardant Helmet strict sur /api/*
+// Swagger UI interface: remove the CSP header only on /api-docs so
+// Swagger UI can load scripts/styles while keeping Helmet strict on /api/*
 app.use(
   '/api-docs',
   (req, res, next) => {
@@ -69,7 +69,7 @@ app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/admin', adminRoutes);
 
-// 5. Middleware 404
+// 5. 404 middleware
 app.use((req, res) => {
   res.status(404).json({
     error: 'NOT_FOUND',
@@ -77,9 +77,9 @@ app.use((req, res) => {
   });
 });
 
-// 6. Gestionnaire d'erreurs global
+// 6. Global error handler
 app.use((err, req, res, next) => {
-  // Corps JSON malformé envoyé par un client
+  // Malformed JSON body sent by a client
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({
       error: 'INVALID_JSON',
@@ -87,7 +87,7 @@ app.use((err, req, res, next) => {
     });
   }
 
-  // Conflit d'unicité SQL imprévu (ex: deux inscriptions simultanées avec le même email)
+  // Unexpected SQL uniqueness conflict (e.g. two simultaneous registrations with the same email)
   if (err.name === 'SequelizeUniqueConstraintError') {
     return res.status(409).json({
       error: 'CONFLICT',

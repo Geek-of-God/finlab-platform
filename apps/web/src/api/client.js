@@ -29,7 +29,7 @@ const apiClient = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Intercepteur AVANT chaque requête : injecte le token Bearer si l'utilisateur est connecté
+// Interceptor BEFORE each request: inject the Bearer token if the user is logged in
 apiClient.interceptors.request.use((config) => {
   const { accessToken } = getStoredTokens();
   if (accessToken) {
@@ -38,11 +38,11 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-// Verrou partagé : évite que 2 requêtes expirées en même temps n'appellent /refresh deux fois
-// (sinon le back-end détecterait une réutilisation de refresh token et couperait la session).
+// Shared lock: prevents 2 expired requests from calling /refresh at the same time
+// (otherwise the back end would detect refresh token reuse and cut off the session).
 let refreshPromise = null;
 
-// Intercepteur APRÈS la réponse : si on reçoit 401 (token expiré), on tente un refresh silencieux
+// Interceptor AFTER the response: when a 401 (expired token) is received, attempt a silent refresh
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {

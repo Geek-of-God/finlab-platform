@@ -42,7 +42,7 @@ export default function TransactionsPage() {
   function handleFilterChange(setter) {
     return (e) => {
       setter(e.target.value);
-      setPage(1); // Revient toujours page 1 quand un filtre change
+      setPage(1); // Always return to page 1 when a filter changes
     };
   }
 

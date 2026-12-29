@@ -1,4 +1,4 @@
-// Script CLI exécutable manuellement ou depuis un cron système : npm run reconcile
+// CLI script executable manually or from a system cron: npm run reconcile
 const { sequelize } = require('../models');
 const { runReconciliation } = require('../services/reconciliation.service');
 

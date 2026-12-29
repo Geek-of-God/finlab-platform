@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 export default function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
 
-  // Attend la réponse de /api/auth/me avant de décider de rediriger vers /login
+  // Wait for the /api/auth/me response before deciding whether to redirect to /login
   if (loading) {
     return (
       <div className="page-center">

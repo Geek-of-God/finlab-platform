@@ -10,7 +10,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [wallet, setWallet] = useState(null);
-  // loading reste true tant qu'on n'a pas vérifié si un token déjà stocké est encore valide
+  // loading remains true until a previously stored token has been verified as valid
   const [loading, setLoading] = useState(true);
 
   const refreshProfile = useCallback(async () => {
@@ -80,7 +80,7 @@ export function AuthProvider({ children }) {
     try {
       await apiClient.post('/api/auth/logout');
     } catch {
-      // Même si le serveur renvoie une erreur, on nettoie toujours le navigateur
+      // Even if the server returns an error, always clear the browser state
     } finally {
       clearStoredTokens();
       setUser(null);
@@ -107,7 +107,7 @@ export function AuthProvider({ children }) {
   );
 }
 
-// Hook personnalisé : évite d'importer AuthContext + useContext dans chaque composant
+// Custom hook: avoids importing AuthContext and useContext in every component
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) {

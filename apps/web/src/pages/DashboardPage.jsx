@@ -25,8 +25,8 @@ export default function DashboardPage() {
   const [recipientEmail, setRecipientEmail] = useState('');
   const [description, setDescription] = useState('');
 
-  // La clé d'idempotence reste la MÊME tant que l'opération n'a pas réussi
-  // ou que l'utilisateur n'a pas modifié les paramètres (protège en cas de retry réseau).
+  // The idempotency key remains the SAME until the operation succeeds
+  // or the user changes the parameters (protects against network retries).
   const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
 
   const [recentTx, setRecentTx] = useState([]);
@@ -41,7 +41,7 @@ export default function DashboardPage() {
       const { data } = await apiClient.get('/api/wallet/transactions?page=1&limit=5');
       setRecentTx(data.items || []);
     } catch {
-      // Erreur silencieuse ici : le solde reste visible
+      // Silent error here: keep the balance visible
     } finally {
       setLoadingTx(false);
     }
@@ -94,7 +94,7 @@ export default function DashboardPage() {
             )}`
       );
 
-      // Réinitialise le formulaire et génère une nouvelle clé pour la prochaine opération
+      // Reset the form and generate a new key for the next operation
       setAmount('');
       setDescription('');
       if (operationType === 'transfer') setRecipientEmail('');

@@ -32,7 +32,7 @@ describe('Sécurité HTTP (Helmet, CORS, Rate Limiting, Audit Logs)', () => {
   });
 
   it('bloque les tentatives excessives sur /api/auth avec 429 Too Many Requests', async () => {
-    // Le seuil en mode test avec x-enable-rate-limit: true est fixé à 3 requêtes
+    // In test mode with x-enable-rate-limit: true, the threshold is fixed at 3 requests
     for (let i = 0; i < 3; i += 1) {
       const res = await request(app)
         .post('/api/auth/login')

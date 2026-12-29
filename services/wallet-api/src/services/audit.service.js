@@ -23,7 +23,7 @@ async function logAudit({
 }
 
 /**
- * Retourne les journaux d'audit paginés et filtrables (réservé à l'admin).
+ * Returns paginated, filterable audit logs (reserved for admins).
  */
 async function getAuditLogs({ page = 1, limit = 20, action = null, userId = null } = {}) {
   const safePage = Math.max(1, Number(page) || 1);

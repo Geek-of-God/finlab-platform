@@ -1,8 +1,8 @@
 const AppError = require('../utils/AppError');
 
 /**
- * Middleware d'autorisation par rôle (RBAC simple).
- * Doit être utilisé APRÈS le middleware `authenticate`.
+ * Role-based authorization middleware (simple RBAC).
+ * Must be used AFTER the `authenticate` middleware.
  */
 function requireRole(...allowedRoles) {
   return (req, res, next) => {
