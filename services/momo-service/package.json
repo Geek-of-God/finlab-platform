@@ -1,0 +1,25 @@
+{
+  "name": "@finlab/momo-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Microservice de gestion des comptes Mobile Money (Module B)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "mocha"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "helmet": "^8.0.0",
+    "pg": "^8.13.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.5"
+  },
+  "devDependencies": {
+    "mocha": "^11.1.0",
+    "supertest": "^7.0.0"
+  }
+}

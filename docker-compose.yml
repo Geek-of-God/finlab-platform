@@ -10,7 +10,7 @@ services:
     # Redémarre automatiquement le conteneur s'il plante ou au redémarrage de Docker Desktop
     restart: unless-stopped
 
-    # Relie le port 5432 de ton Windows (gauche) au port 5432 du conteneur (droite)
+    # Relie le port 5433 de ton Windows (gauche) au port 5432 du conteneur (droite)
     ports:
       - "5433:5432"
 
@@ -34,6 +34,28 @@ services:
       timeout: 5s
       retries: 10
 
-# Déclaration du volume nommé géré par Docker
+  rabbitmq:
+    # Broker de messages asynchrone avec interface web de gestion intégrée
+    image: rabbitmq:3-management-alpine
+    container_name: finlab-rabbitmq
+    restart: unless-stopped
+    ports:
+      # Port AMQP utilisé par nos microservices Node.js
+      - "5672:5672"
+      # Interface web d'administration : http://localhost:15672
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: finlab
+      RABBITMQ_DEFAULT_PASS: finlab_dev_password
+    volumes:
+      - finlab_rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+# Déclaration des volumes nommés gérés par Docker (toujours tout à gauche !)
 volumes:
   finlab_pgdata:
+  finlab_rabbitmq_data:
