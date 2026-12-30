@@ -1,33 +1,33 @@
-# Liste des conteneurs nécessaires pour faire tourner le projet en local
+# List of containers required to run the project locally
 services:
   postgres:
-    # Image officielle PostgreSQL 16 basée sur Alpine Linux (très légère)
+    # Official PostgreSQL 16 image based on Alpine Linux (very lightweight)
     image: postgres:16-alpine
 
-    # Nom fixe du conteneur (pratique pour lancer "docker exec -it finlab-postgres ...")
+    # Fixed container name (useful for running "docker exec -it finlab-postgres ...")
     container_name: finlab-postgres
 
-    # Redémarre automatiquement le conteneur s'il plante ou au redémarrage de Docker Desktop
+    # Automatically restarts the container if it crashes or Docker Desktop restarts
     restart: unless-stopped
 
-    # Relie le port 5433 de ton Windows (gauche) au port 5432 du conteneur (droite)
+    # Maps port 5433 on Windows (left) to port 5432 in the container (right)
     ports:
       - "5433:5432"
 
-    # Variables lues par l'image Postgres au tout premier démarrage pour initialiser la BDD
+    # Variables read by the Postgres image during first startup to initialize the database
     environment:
       POSTGRES_USER: finlab
       POSTGRES_PASSWORD: finlab_dev_password
       POSTGRES_DB: finlab_wallet
 
     volumes:
-      # Volume persistant : tes données survivent même si tu supprimes/recrées le conteneur
+      # Persistent volume: data survives even if the container is deleted and recreated
       - finlab_pgdata:/var/lib/postgresql/data
-      # Monte notre script SQL en lecture seule (:ro) : Postgres exécute tout fichier
-      # placé dans /docker-entrypoint-initdb.d/ lors de la création initiale du volume
+      # Mount our SQL script read-only (:ro): Postgres executes every file
+      # placed in /docker-entrypoint-initdb.d/ when the volume is first created
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
 
-    # Sonde interne : Docker teste toutes les 5s si Postgres accepte vraiment les connexions
+    # Internal probe: Docker checks every 5 seconds whether Postgres accepts connections
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U finlab -d finlab_wallet"]
       interval: 5s
@@ -35,14 +35,14 @@ services:
       retries: 10
 
   rabbitmq:
-    # Broker de messages asynchrone avec interface web de gestion intégrée
+    # Asynchronous message broker with an integrated management web interface
     image: rabbitmq:3-management-alpine
     container_name: finlab-rabbitmq
     restart: unless-stopped
     ports:
-      # Port AMQP utilisé par nos microservices Node.js
+      # AMQP port used by our Node.js microservices
       - "5672:5672"
-      # Interface web d'administration : http://localhost:15672
+      # Administration web interface: http://localhost:15672
       - "15672:15672"
     environment:
       RABBITMQ_DEFAULT_USER: finlab
@@ -55,7 +55,7 @@ services:
       timeout: 5s
       retries: 10
 
-# Déclaration des volumes nommés gérés par Docker (toujours tout à gauche !)
+# Named volume declaration managed by Docker (always first at the top level)
 volumes:
   finlab_pgdata:
   finlab_rabbitmq_data:

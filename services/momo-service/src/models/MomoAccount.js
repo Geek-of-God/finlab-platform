@@ -11,7 +11,7 @@ const MomoAccount = sequelize.define(
       defaultValue: DataTypes.UUIDV4,
       primaryKey: true,
     },
-    // Stocké en STRING pour éviter tout couplage fort avec le format d'ID de wallet-api
+    // Stored as STRING to avoid tight coupling with the wallet-api ID format
     userId: {
       type: DataTypes.STRING(64),
       allowNull: false,
@@ -34,7 +34,7 @@ const MomoAccount = sequelize.define(
       allowNull: false,
       field: 'account_name',
     },
-    // Le code PIN n'est JAMAIS stocké en clair : uniquement son hash bcryptjs
+    // The PIN code is NEVER stored in plaintext: only its bcryptjs hash
     pinHash: {
       type: DataTypes.STRING(255),
       allowNull: false,
@@ -53,11 +53,11 @@ const MomoAccount = sequelize.define(
     tableName: 'momo_accounts',
     underscored: true,
     timestamps: true,
-    // Par défaut, pinHash est TOUJOURS exclu des requêtes pour éviter toute fuite accidentelle
+    // By default, pinHash is ALWAYS excluded from queries to prevent accidental exposure
     defaultScope: {
       attributes: { exclude: ['pinHash'] },
     },
-    // Scope explicite utilisé uniquement quand on doit vérifier le PIN
+    // Explicit scope used only when the PIN must be verified
     scopes: {
       withPin: {
         attributes: {},

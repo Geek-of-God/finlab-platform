@@ -6,19 +6,19 @@ const { env } = require('../config/env');
 
 const router = express.Router();
 
-// Nettoie un numéro (retire espaces/tirets) et vérifie qu'il contient 8 à 15 chiffres
+// Cleans a phone number (removes spaces/hyphens) and verifies that it contains 8 to 15 digits
 function normalizePhone(raw) {
   const cleaned = String(raw || '').replace(/[\s\-()]/g, '');
   if (!/^\+?\d{8,15}$/.test(cleaned)) return null;
   return cleaned;
 }
 
-// Vérifie que le code PIN est composé exactement de 4 chiffres
+// Verifies that the PIN code consists of exactly 4 digits
 function isValidPin(pin) {
   return /^\d{4}$/.test(String(pin || ''));
 }
 
-// GET /api/momo/accounts — Liste les comptes Mobile Money de l'utilisateur courant
+// GET /api/momo/accounts — Lists the current user's Mobile Money accounts
 router.get('/accounts', async (req, res) => {
   const accounts = await MomoAccount.findAll({
     where: { userId: req.user.id },
@@ -28,7 +28,7 @@ router.get('/accounts', async (req, res) => {
   return res.status(200).json({ items: accounts });
 });
 
-// POST /api/momo/accounts — Lie un nouveau compte Mobile Money (avec PIN haché)
+// POST /api/momo/accounts — Links a new Mobile Money account (with a hashed PIN)
 router.post('/accounts', async (req, res) => {
   const { operator, phoneNumber, accountName, pin } = req.body || {};
 
@@ -72,7 +72,7 @@ router.post('/accounts', async (req, res) => {
       pinHash,
     });
 
-    // Rechargement avec le defaultScope pour garantir que pinHash ne sort jamais
+    // Reload with the defaultScope to ensure pinHash never leaves the model
     const safeAccount = await MomoAccount.findByPk(created.id);
     return res.status(201).json({ account: safeAccount });
   } catch (err) {
@@ -86,7 +86,7 @@ router.post('/accounts', async (req, res) => {
   }
 });
 
-// POST /api/momo/accounts/:id/verify-pin — Vérifie le code PIN d'un compte appartenant à l'utilisateur
+// POST /api/momo/accounts/:id/verify-pin — Verifies the PIN for an account belonging to the user
 router.post('/accounts/:id/verify-pin', async (req, res) => {
   const { pin } = req.body || {};
 
@@ -97,7 +97,7 @@ router.post('/accounts/:id/verify-pin', async (req, res) => {
     });
   }
 
-  // Utilise le scope explicite withPin uniquement ici pour comparer le hash
+  // Use the explicit withPin scope here only to compare the hash
   const account = await MomoAccount.scope('withPin').findOne({
     where: { id: req.params.id, userId: req.user.id },
   });
@@ -120,7 +120,7 @@ router.post('/accounts/:id/verify-pin', async (req, res) => {
   return res.status(200).json({ valid: true, accountId: account.id });
 });
 
-// DELETE /api/momo/accounts/:id — Supprime un compte Mobile Money de l'utilisateur courant
+// DELETE /api/momo/accounts/:id — Deletes a Mobile Money account belonging to the current user
 router.delete('/accounts/:id', async (req, res) => {
   const deletedCount = await MomoAccount.destroy({
     where: { id: req.params.id, userId: req.user.id },

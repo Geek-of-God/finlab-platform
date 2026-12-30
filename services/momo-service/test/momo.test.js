@@ -20,7 +20,7 @@ describe('momo-service (/api/momo)', () => {
   });
 
   beforeEach(async () => {
-    // DELETE au lieu de TRUNCATE pour éviter les verrous longs sous Windows
+    // Use DELETE instead of TRUNCATE to avoid long locks on Windows
     await MomoAccount.destroy({ where: {} });
   });
 

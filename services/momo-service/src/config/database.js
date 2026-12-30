@@ -1,10 +1,10 @@
 const { Sequelize } = require('sequelize');
 const { env } = require('./env');
 
-// Connexion PostgreSQL dédiée uniquement au microservice momo-service
+// PostgreSQL connection dedicated only to the momo-service microservice
 const sequelize = new Sequelize(env.databaseUrl, {
   dialect: 'postgres',
-  // Désactive le bruit SQL en test pour garder une sortie Mocha lisible
+  // Disable SQL noise in tests to keep Mocha output readable
   logging: env.nodeEnv === 'development' ? (msg) => console.log(`[MOMO-SQL] ${msg}`) : false,
 });
 
